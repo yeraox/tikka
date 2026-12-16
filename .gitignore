@@ -1,0 +1,33 @@
+# Agent tooling (skills are third-party, restorable from skills-lock.json)
+.agents/
+.claude/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Java / Maven
+target/
+*.class
+hs_err_pid*
+
+# Node / React
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+
+# OS and logs
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
+*.log
