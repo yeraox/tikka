@@ -6,7 +6,7 @@ Control general del proyecto. Las fases 1 a 3 están acordadas; de la 4 en adela
 
 - [x] **1. Entrevista de negocio y tecnología.** [Resumen](fase-1.md)
 - [x] **2. Documentación:** glosario, ADRs, diagramas, alcance y riesgos. [Resumen](fase-2.md)
-- [ ] **3. Esqueleto del proyecto:** Spring Boot, React con Vite, `docker compose` con PostgreSQL y Redis, CI y `CLAUDE.md` completo.
+- [x] **3. Esqueleto del proyecto:** Spring Boot, React con Vite, `docker compose` con PostgreSQL y Redis, CI y `CLAUDE.md` completo. [Resumen](fase-3.md)
 
 ## v1: venta robusta
 
