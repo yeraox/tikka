@@ -1,0 +1,55 @@
+# Alcance
+
+Los términos están definidos en el [glosario](../../GLOSSARY.md).
+
+## Objetivo
+
+Proyecto de portfolio para puestos junior (backend, frontend o full stack). Tiene que demostrar:
+
+1. Que no se vende dos veces una plaza bajo concurrencia, con una prueba que lo mida.
+2. Que comprar es claro y accesible aun con poco tiempo.
+
+Presupuesto: 0 €.
+
+## Qué hace
+
+- **Catálogo** público. Login obligatorio antes de entrar a comprar, con cuentas de demo.
+- **Zonas** numeradas y generales en un mismo evento. Cada compra es de una sola zona.
+- **Preferencias** antes de entrar: presupuesto, cantidad y si se necesitan asientos accesibles, viendo los precios por zona.
+- **Asientos accesibles** para personas con movilidad reducida, marcados en el mapa y filtrables. Se puede añadir el asiento de acompañante contiguo, que es opcional y cuenta para el límite. El comprador lo declara al comprar y muestra la tarjeta o el certificado de discapacidad en la puerta. Tikka no guarda ese documento.
+- **Recomendación** de plazas, además de la selección manual. No aparta nada hasta confirmar.
+- **Mapa** en tiempo real.
+- **Reserva** de 10 minutos, con aviso y una ampliación de 5. Todas las plazas o ninguna.
+- **Límite** por evento (4 por defecto), por cuenta y por tarjeta. Hasta 2 reservas activas por cuenta, en eventos distintos. Tope de peticiones.
+- **Pago** simulado con éxito, fallo y sin respuesta. El temporizador se congela mientras responde la pasarela (máximo 2 minutos). Si el cobro se rechaza, se vuelve a la reserva con el tiempo que quedaba (mínimo 2 minutos). Un único reintento por cuenta y evento: con dos rechazos se liberan las plazas. Se puede volver a reservar (desde la v1.1, pasando por el final de la cola).
+- **Mis entradas**, cada una con su código.
+- **Organizador:** crea y gestiona solo sus propios eventos sobre recintos predefinidos, con precios, aforo, límite y apertura de venta, y los envía a revisión. Con la venta abierta no se cambian precios ni zonas. Cada endpoint comprueba el propietario, con tests.
+- **Administrador:** aprueba o rechaza eventos y concede el rol de organizador. No se aprueba un evento cuya apertura de venta esté a menos de 1 hora de la de otro evento aprobado.
+- **Orden dentro de la v1:** organizador y administrador se hacen después de que la venta funcione. Hasta entonces, los eventos se cargan por script.
+- **Recintos** ficticios: teatro, pabellón y estadio pequeño.
+- **Idiomas:** interfaz en español e inglés. Móvil primero.
+
+## Versiones
+
+| Versión | Contenido |
+|---|---|
+| v1 | Venta robusta |
+| v1.1 | Cola (sala de espera) |
+| v1.x | Pago en modo de pruebas de una pasarela, email verificado, réplica de Redis y prueba apagándolo |
+
+## Fuera de alcance
+
+Editor de recintos, cancelar eventos, devoluciones a petición del comprador, reventa, envío de entradas por email y pago real.
+
+## Criterios de éxito de la v1
+
+- 1.000 compradores simultáneos sobre 500 asientos, contra dos copias del backend.
+- **0** plazas vendidas dos veces y ninguna zona por encima de su aforo.
+- 95 % de las reservas respondidas en menos de 500 ms en local (objetivo provisional).
+- El mapa se puede usar con teclado y lector de pantalla, y los estados no dependen solo del color.
+
+## Stack
+
+Java 25, Spring Boot 4.2, Maven, Spring Modulith, Spring Data JPA, Flyway, PostgreSQL, Redis, React con TypeScript, JUnit, Testcontainers, k6, Docker Compose y GitHub Actions.
+
+Errores de la API en formato `ProblemDetail` con un código que el front traduce. Métricas con Spring Actuator.
