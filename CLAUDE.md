@@ -20,6 +20,22 @@ Es primordial usar pocos tokens. Sé claro y conciso, solo lo importante. Lo que
 - Errores de la API en `ProblemDetail`.
 - Pruebas de integración con Testcontainers, nunca con H2.
 
+## Testing
+
+Es primordial. **Siempre que se toque algo de tests (escribir, cambiar, borrar o planear), invoca antes la skill `tdd`.**
+
+En todo el proyecto:
+
+- Antes del código, pasa al usuario los casos a probar en español, sacados del alcance, y espera a que los apruebe.
+- Cada test se ve fallar antes de escribir el código que lo pone en verde.
+- Un test existente no se cambia, desactiva ni borra para que pase el código sin avisar al usuario y explicarle por qué.
+
+Además, en reservas y pagos:
+
+- Los tests los escribe un subagente que solo ve la especificación y la interfaz pública, nunca la implementación.
+- Mutation testing con PIT antes de cerrar la fase.
+- La prueba de k6 termina comprobando invariantes directamente en la base de datos: 0 asientos duplicados y ninguna zona por encima del aforo (excepción deliberada a no verificar por canal lateral).
+
 ## Comandos
 
 - Servicios: `docker compose up -d`
