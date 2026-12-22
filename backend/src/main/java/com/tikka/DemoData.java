@@ -50,6 +50,11 @@ class DemoData {
 		long stadiumMain = zone(stadium, "Tribuna", "SEATED");
 		long stadiumEnd = zone(stadium, "Fondo", "SEATED");
 		long stadiumPitch = zone(stadium, "Césped", "GENERAL");
+		seats(theatreStalls, 10, 12);
+		seats(theatreBoxes, 4, 8);
+		seats(arenaStands, 20, 25);
+		seats(stadiumMain, 12, 30);
+		seats(stadiumEnd, 10, 20);
 
 		long play = event(theatre, organizer, "El jardín de las luces", 12, -5);
 		eventZone(play, theatreStalls, "35.00", null);
@@ -86,6 +91,21 @@ class DemoData {
 	private long zone(long venue, String name, String type) {
 		return jdbc.queryForObject("INSERT INTO zone (venue_id, name, type) VALUES (?, ?, ?) RETURNING id", Long.class,
 				venue, name, type);
+	}
+
+	/** Rows A, B, C... of {@code perRow} seats. In row A, seats 1 and 5 are accessible, each with the next seat as companion. */
+	private void seats(long zone, int rows, int perRow) {
+		for (int row = 0; row < rows; row++) {
+			String label = String.valueOf((char) ('A' + row));
+			for (int number = 1; number <= perRow; number++) {
+				jdbc.update("INSERT INTO seat (zone_id, row_label, number, x, y) VALUES (?, ?, ?, ?, ?)", zone, label,
+						number, number * 12.0, 10.0 + row * 14.0);
+			}
+		}
+		jdbc.update("""
+				UPDATE seat s SET accessible = TRUE, companion_seat_id = (
+				    SELECT c.id FROM seat c WHERE c.zone_id = s.zone_id AND c.row_label = s.row_label AND c.number = s.number + 1)
+				WHERE s.zone_id = ? AND s.row_label = 'A' AND s.number IN (1, 5)""", zone);
 	}
 
 	private long event(long venue, long organizer, String name, int startsInDays, int saleOpensInDays) {
