@@ -49,6 +49,12 @@
       "skillPath": "skills/productivity/grilling/SKILL.md",
       "computedHash": "b65708da8429a4861e3468eb3ac333342fc7de305e57a5525a7c459c89539036"
     },
+    "impeccable": {
+      "source": "pbakaus/impeccable",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "computedHash": "4ef1d2ffc0bd644d0d1c23d5698ea83c6b1ef9a8a64a136f535b798221f41ffc"
+    },
     "java-springboot": {
       "source": "github/awesome-copilot",
       "sourceType": "github",
@@ -61,6 +67,12 @@
       "skillPath": "skills/mermaid-diagrams/SKILL.md",
       "computedHash": "6d36e69adad781f106a2fb4b19ebc22bf0c211babdc0d1ae5822fa65abb48bd8"
     },
+    "modern-web-guidance": {
+      "source": "googlechrome/modern-web-guidance",
+      "sourceType": "github",
+      "skillPath": "skills/modern-web-guidance/SKILL.md",
+      "computedHash": "e923109f2efb9acbb1123d20904f2deab37b4ecddd36a74dc55432bbd63644f0"
+    },
     "prd": {
       "source": "github/awesome-copilot",
       "sourceType": "github",
@@ -72,6 +84,18 @@
       "sourceType": "github",
       "skillPath": "skills/engineering/tdd/SKILL.md",
       "computedHash": "de6ab1bedebbce718cb2754bba37d570dfe990b2d24dc8216b5c7a810fb7c60c"
+    },
+    "unslop-ui": {
+      "source": "felipebasurto/unslop-ui",
+      "sourceType": "github",
+      "skillPath": "skills/unslop-ui/SKILL.md",
+      "computedHash": "49ace42ac7d0e8ddc8ec1130820061fce491f389b3478950d227a4b96defb5c5"
+    },
+    "vercel-react-best-practices": {
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "computedHash": "2e444dd05851f250eb0b17fe3ca176d9636d13f09b33511f07dc7d34f422e0a0"
     }
   }
 }
