@@ -65,24 +65,20 @@ class SecurityConfig {
 				.authorizeHttpRequests(requests -> requests
 						.requestMatchers(HttpMethod.GET, "/api/events/**").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
+						// authenticated by the signature of its body, not by a session
+						.requestMatchers(HttpMethod.POST, "/api/webhooks/payments").permitAll()
 						.anyRequest().authenticated())
 				.csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+						.ignoringRequestMatchers("/api/webhooks/payments")
 						.csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
 				.addFilterAfter(new CsrfCookieFilter(), BasicAuthenticationFilter.class)
 				.exceptionHandling(handling -> handling
-						.authenticationEntryPoint((request, response, e) -> writeProblem(response, HttpStatus.UNAUTHORIZED, "AUTHENTICATION_REQUIRED"))
-						.accessDeniedHandler((request, response, e) -> writeProblem(response, HttpStatus.FORBIDDEN, "ACCESS_DENIED")))
+						.authenticationEntryPoint((request, response, e) -> ProblemJson.write(response, HttpStatus.UNAUTHORIZED, "AUTHENTICATION_REQUIRED"))
+						.accessDeniedHandler((request, response, e) -> ProblemJson.write(response, HttpStatus.FORBIDDEN, "ACCESS_DENIED")))
 				.logout(logout -> logout.logoutUrl("/api/auth/logout")
 						.logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler()))
 				.securityContext(context -> context.securityContextRepository(securityContextRepository()))
 				.build();
-	}
-
-	private static void writeProblem(HttpServletResponse response, HttpStatus status, String code) throws IOException {
-		response.setStatus(status.value());
-		response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-		response.getWriter().write("{\"type\":\"about:blank\",\"title\":\"%s\",\"status\":%d,\"code\":\"%s\"}"
-				.formatted(status.getReasonPhrase(), status.value(), code));
 	}
 
 	/** Forces the CSRF token to be generated so the XSRF-TOKEN cookie reaches the frontend. */
