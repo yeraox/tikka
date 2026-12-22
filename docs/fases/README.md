@@ -15,8 +15,8 @@ Control general del proyecto. Lee la descripción de cada fase antes de empezarl
 - [x] [4. Catálogo y cuentas](#4-catálogo-y-cuentas)
 - [x] [5. Reservas](#5-reservas)
 - [x] [6. Pedidos y pago](#6-pedidos-y-pago)
-- [ ] [7. Tiempo real y recomendaciones](#7-tiempo-real-y-recomendaciones)
-- [ ] [8. Organizador y administrador](#8-organizador-y-administrador)
+- [x] [7. Tiempo real y recomendaciones](#7-tiempo-real-y-recomendaciones)
+- [x] [8. Organizador y administrador](#8-organizador-y-administrador)
 - [ ] [9. Prueba de carga](#9-prueba-de-carga)
 - [ ] [10. Frontend](#10-frontend)
 - [ ] [11. Cierre de la v1](#11-cierre-de-la-v1)
@@ -45,7 +45,6 @@ Dejar por escrito lo decidido, con sus porqués: vocabulario del dominio, decisi
 Un proyecto vacío que ya compila, arranca y se prueba solo: backend, frontend, PostgreSQL y Redis en Docker, y CI.
 
 **Resultado:** [fase-3.md](fase-3.md)
-
 ## 4. Catálogo y cuentas
 
 **Qué es.** Lo mínimo para que exista algo que comprar y alguien que lo compre.
@@ -118,6 +117,8 @@ Un proyecto vacío que ya compila, arranca y se prueba solo: backend, frontend, 
 
 **Terminada cuando** dos clientes conectados a copias distintas ven los cambios del otro.
 
+**Detalle:** [fase-7.md](fase-7.md)
+
 ## 8. Organizador y administrador
 
 **Qué es.** Dejar de cargar eventos por script.
@@ -132,6 +133,8 @@ Un proyecto vacío que ya compila, arranca y se prueba solo: backend, frontend, 
 **Qué no entra.** Editor de recintos y cancelación de eventos.
 
 **Terminada cuando** hay tests de que ningún rol puede hacer lo que no le toca, ni tocar eventos ajenos.
+
+**Detalle:** [fase-8.md](fase-8.md)
 
 ## 9. Prueba de carga
 
