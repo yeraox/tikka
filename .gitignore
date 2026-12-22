@@ -35,3 +35,6 @@ Thumbs.db
 
 # Load test output
 load-test/results/
+
+# Playwright MCP snapshots
+.playwright-mcp/
