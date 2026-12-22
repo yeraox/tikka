@@ -13,8 +13,8 @@ Control general del proyecto. Lee la descripción de cada fase antes de empezarl
 **v1: venta robusta**
 
 - [x] [4. Catálogo y cuentas](#4-catálogo-y-cuentas)
-- [ ] [5. Reservas](#5-reservas)
-- [ ] [6. Pedidos y pago](#6-pedidos-y-pago)
+- [x] [5. Reservas](#5-reservas)
+- [x] [6. Pedidos y pago](#6-pedidos-y-pago)
 - [ ] [7. Tiempo real y recomendaciones](#7-tiempo-real-y-recomendaciones)
 - [ ] [8. Organizador y administrador](#8-organizador-y-administrador)
 - [ ] [9. Prueba de carga](#9-prueba-de-carga)

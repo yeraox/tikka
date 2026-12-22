@@ -1,6 +1,6 @@
 # Fase 5 · Reservas
 
-**Estado:** contrato y casos pendientes de aprobar. Todavía no hay código.
+**Estado:** terminada el 22 de diciembre de 2026. 143 tests de reservas, todos en verde; `./mvnw verify` completo (con modularidad): 187.
 
 ## Qué entra y qué no
 
@@ -64,6 +64,18 @@ Si Redis no responde en cualquier endpoint de reservas: 503 `RESERVATIONS_UNAVAI
 
 **Tiempos** (configurables, con estos valores por defecto): duración 10 minutos, ampliación 5 minutos, una sola ampliación. Una reserva caducada o soltada deja de existir: consultarla, ampliarla o soltarla da 404 `RESERVATION_NOT_FOUND`, igual que una reserva ajena.
 
+## Aclaraciones (de la revisión de los tests)
+
+- `zoneId` es el id de `zone`, no el de `event_zone`.
+- En una zona numerada, el aforo es el número de asientos de la zona; `event_zone.capacity` se ignora.
+- Falta `seatIds` o `quantity` según el tipo de zona, o se mezclan: 400 `INVALID_SELECTION`.
+- El tope de peticiones cuenta solo los intentos de crear una reserva, no las consultas (`GET`).
+- `Retry-After` son los segundos que faltan hasta el siguiente minuto de reloj (la ventana es fija), redondeados hacia arriba, entre 1 y 60.
+- Una zona que no es del evento, o la lista de asientos de una zona general: 404 `ZONE_NOT_FOUND`. Un evento inexistente o no aprobado, en la lista de asientos o la disponibilidad: 404 `EVENT_NOT_FOUND`.
+- La disponibilidad de una zona numerada es el número de asientos menos los reservados o vendidos.
+- Un id de reserva que no es un UUID válido da 404 `RESERVATION_NOT_FOUND`.
+- Si Redis no responde, **cualquier** endpoint de `/api/reservations` y de asientos o disponibilidad da 503, también la lectura de la sesión (que vive en Redis). El resto de la API sigue.
+
 ## Cómo se guarda (Redis)
 
 - Un script Lua atómico comprueba y aparta todas las plazas de una vez, o ninguna.
@@ -71,9 +83,21 @@ Si Redis no responde en cualquier endpoint de reservas: 503 `RESERVATIONS_UNAVAI
 - Una tarea cada segundo limpia las reservas caducadas (no se usan las notificaciones de caducidad de Redis, que no garantizan entrega).
 - Las reservas activas de una cuenta se guardan aparte. Ese límite entre eventos hace que Redis tenga que ser una sola instancia, no un clúster. Es una decisión consciente.
 
+## Configuración
+
+Propiedades de Spring (los tests las cambian con `@SpringBootTest(properties = …)`):
+
+| Propiedad | Por defecto | Qué |
+|---|---|---|
+| `tikka.reservation.duration` | `PT10M` | Duración de una reserva |
+| `tikka.reservation.extension` | `PT5M` | Tiempo que suma la ampliación |
+| `tikka.reservation.rate-limit-per-minute` | `10` | Intentos de reservar por cuenta y minuto (ventana fija; cuenta también los rechazados) |
+| `tikka.reservation.sweep-interval` | `PT1S` | Cada cuánto se limpian las caducadas |
+| `spring.data.redis.timeout` | `PT2S` | Tiempo máximo de una orden a Redis, para dar el 503 enseguida |
+
 ## Datos
 
-Migración nueva: `seat` (zona, fila, número, `x`, `y`, `accessible`, `companion_seat_id`). Un asiento de acompañante es el que otro asiento accesible tiene como acompañante.
+Migración `V4__seat.sql`: tabla `seat` (`id`, `zone_id`, `row_label`, `number`, `x`, `y`, `accessible`, `companion_seat_id`). Es única por zona, fila y número. Solo un asiento accesible puede tener acompañante, y un asiento es acompañante de, como mucho, otro. Los asientos son del recinto: los comparten todos los eventos. Su estado (`FREE`, `HELD`) es por evento y vive en Redis. En JSON, `row_label` es `row`.
 
 Datos de demo: asientos en cada zona numerada, con dos asientos accesibles y sus acompañantes en la primera fila. Pabellón Norte, Gradas: 500 asientos (20 filas × 25), el tamaño de la prueba de carga.
 
@@ -139,6 +163,22 @@ El caso 29 pausa el contenedor de Redis para simular que no responde.
 30. Pasado el tope de peticiones (10 reservas por minuto y cuenta), la siguiente da 429 `RATE_LIMITED` con `Retry-After`.
 31. Los datos de demo incluyen asientos en cada zona numerada, con asientos accesibles y su acompañante contiguo.
 
+## Resultado
+
+- Los tests (143, más de los 31 casos por bordes y huecos que salieron de PIT) los escribió un subagente que no vio `src/main`. Los vi fallar antes de implementar (118 de 124 en rojo, los 6 restantes pasaban por casualidad por razones listadas en el informe del subagente).
+- **PIT** sobre `com.tikka.booking`: 114 mutantes, 95 muertos (83 %). La primera pasada dio 81 % y destapó huecos reales (precisión de `Retry-After`, disponibilidad de zonas numeradas con reservas, 404 de zona, 503 en cada endpoint), que se cerraron con tests nuevos. Los 19 supervivientes restantes no se pueden observar desde la API:
+  - Configuración y arranque (`ReservationProperties`, lectura de los scripts): el contexto de Spring se reutiliza entre mutantes y ya está inicializado.
+  - El barrido (`ReservationSweeper`): la caducidad perezosa lo hace invisible desde fuera. Solo ordena Redis.
+  - Ramas internas de `RedisOutageFilter`. El filtro en sí es necesario: sin él, 7 tests se ponen en rojo.
+  - `AvailabilityController`, línea 65: suma de vendidas, que vale 0 hasta la fase 6. Los tests de la fase 6 lo matan.
+- **Mutación a mano del Lua** (PIT no muta Lua): 12 roturas a propósito del script (ocupados sin comprobar, aforo +1, sin purga perezosa, máximos, ampliar sin límite, soltar ajena, etc.). 11 pusieron los tests en rojo. La que sobrevive, liberar un asiento sin comprobar que sigue siendo de esa reserva, es una defensa que ningún flujo real alcanza.
+
+## Hallazgos
+
+- La sesión vive en Redis: con Redis caído, el fallo ocurre al leer la sesión, antes del controlador. `RedisOutageFilter` lo traduce a 503 solo en los endpoints de reservas.
+- Un `QueryTimeoutException` de Lettuce tardaba 60 s por defecto: se fija `spring.data.redis.timeout=PT2S`.
+- La caducidad no depende del barrido: cada script purga lo caducado de su zona y de su cuenta antes de decidir.
+- `capacity` de una zona numerada se ignora; manda el número de asientos.
 ## Cómo se trabaja (protocolo del `CLAUDE.md`)
 
 1. Apruebas este contrato y los casos.
@@ -146,3 +186,7 @@ El caso 29 pausa el contenedor de Redis para simular que no responde.
 3. Se ven fallar. El código se escribe para ponerlos en verde, de uno en uno.
 4. Ningún test se cambia sin avisarte y explicarte por qué.
 5. Antes de cerrar: mutation testing con PIT sobre el módulo `booking`.
+
+## Git recomendado
+
+Los commits de las fases 5 y 6 van juntos, porque comparten archivos: ver [fase 6](fase-6.md#git-recomendado-fases-5-y-6-juntas).
