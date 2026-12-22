@@ -67,6 +67,8 @@ class SecurityConfig {
 						.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
 						// authenticated by the signature of its body, not by a session
 						.requestMatchers(HttpMethod.POST, "/api/webhooks/payments").permitAll()
+						.requestMatchers("/api/organizer/**").hasRole("ORGANIZER")
+						.requestMatchers("/api/admin/**").hasRole("ADMIN")
 						.anyRequest().authenticated())
 				.csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
 						.ignoringRequestMatchers("/api/webhooks/payments")

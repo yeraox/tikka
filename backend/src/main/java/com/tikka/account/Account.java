@@ -47,4 +47,8 @@ class Account {
 		return role;
 	}
 
+	void setRole(String role) {
+		this.role = role;
+	}
+
 }
