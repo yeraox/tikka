@@ -12,7 +12,7 @@ Control general del proyecto. Lee la descripción de cada fase antes de empezarl
 
 **v1: venta robusta**
 
-- [ ] [4. Catálogo y cuentas](#4-catálogo-y-cuentas) ← en curso
+- [x] [4. Catálogo y cuentas](#4-catálogo-y-cuentas)
 - [ ] [5. Reservas](#5-reservas)
 - [ ] [6. Pedidos y pago](#6-pedidos-y-pago)
 - [ ] [7. Tiempo real y recomendaciones](#7-tiempo-real-y-recomendaciones)
@@ -51,10 +51,10 @@ Un proyecto vacío que ya compila, arranca y se prueba solo: backend, frontend, 
 **Qué es.** Lo mínimo para que exista algo que comprar y alguien que lo compre.
 
 **Qué se hace.**
-- Primeras tablas, con migraciones de Flyway: recintos, zonas, asientos, eventos, precios por zona y cuentas.
+- Primeras tablas, con migraciones de Flyway: recintos, zonas, eventos, precios por zona y cuentas. Los asientos llegan en la fase 5.
 - API pública para listar eventos y ver el detalle de uno, con sus zonas y precios.
 - Registro, login y logout, con sesión en Redis y protección CSRF.
-- Datos de demo: tres recintos ficticios, varios eventos y cuentas de prueba.
+- Datos de demo (perfil `demo`): tres recintos ficticios, seis eventos y cuentas de prueba.
 
 **Qué vas a aprender.** Flyway, Spring Security con sesiones y tests de integración con Testcontainers.
 
@@ -69,6 +69,7 @@ Un proyecto vacío que ya compila, arranca y se prueba solo: backend, frontend, 
 **Qué es.** El corazón del proyecto y la fase de más riesgo: apartar asientos mientras mucha gente intenta lo mismo a la vez.
 
 **Qué se hace.**
+- Tablas de asientos (con su acompañante y accesibilidad) y asientos en los datos de demo.
 - Script atómico en Redis: comprueba disponibilidad, aforo y límites, y reserva todo o nada.
 - Zonas numeradas (asientos concretos) y generales (contador de aforo).
 - Caducidad a los 10 minutos, ampliación única de 5 y soltar la reserva.

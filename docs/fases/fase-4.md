@@ -1,6 +1,6 @@
 # Fase 4 · Catálogo y cuentas
 
-**Estado:** casos de prueba pendientes de aprobar. Todavía no hay código.
+**Estado:** terminada el 22 de diciembre de 2026. `./mvnw verify`: 38 pruebas en verde.
 
 ## API
 
@@ -62,12 +62,46 @@ Los eventos de cada test los prepara el propio test. No depende de los datos de 
 
 26. Los errores 400, 401, 403, 404 y 409 llegan como `ProblemDetail`, con un código que el front pueda traducir.
 
-## Orden de trabajo
+## Casos añadidos durante la fase
 
-1. Catálogo (casos 1-9).
-2. Registro (10-17).
-3. Login y sesión (18-25).
-4. Errores (26), comprobándolos según aparezca cada uno.
-5. Datos de demo, solo con el perfil `demo`.
+- **16b.** Una contraseña de más de 64 caracteres da 400 (bcrypt tiene un límite).
+- **25b.** El front obtiene el token CSRF de la cookie `XSRF-TOKEN` y lo reenvía en la cabecera `X-XSRF-TOKEN`. Sin esto no podría hacer login.
+- **Demo.** Con el perfil `demo` hay eventos y cuentas, y cargarlos dos veces no los duplica.
 
-Un test, verlo fallar, el código que lo pone en verde, y al siguiente.
+## Hallazgos
+
+- La cookie de sesión salía sin `HttpOnly` ni `SameSite` por defecto en Spring Boot 4, y las propiedades no la afectan. Se fija con un bean `CookieSerializer`.
+- El post-procesador `csrf()` de Spring Security Test contamina el filtro compartido entre tests. Los tests piden el token como lo hará el front.
+- Los tests de los casos 7, 11, 14, 17, 19, 20, 21, 23, 24 y 25 pasaban nada más escribirlos o se enmascaraban. Se comprobó cada uno rompiendo el código a propósito y viendo el test en rojo.
+- Los asientos no hacían falta todavía y pasan a la fase 5.
+
+## Cuentas de demo
+
+Con `--spring.profiles.active=demo`, contraseña `demo-password`:
+
+- `buyer@tikka.test` (comprador)
+- `organizer@tikka.test` (organizador)
+- `admin@tikka.test` (administrador)
+
+## Git recomendado
+
+Desde `~/tikka`:
+
+```bash
+git add backend/src/main/resources/db backend/src/main/java/com/tikka/catalog backend/src/test/java/com/tikka/IntegrationTest.java backend/src/test/java/com/tikka/TestFixtures.java backend/src/test/java/com/tikka/catalog
+git commit -m "feat(catalog): list approved events and show event details"
+
+git add backend/src/main/java/com/tikka/account backend/src/main/java/com/tikka/SecurityConfig.java backend/src/test/java/com/tikka/account
+git commit -m "feat(account): register, login, logout and session with csrf protection"
+
+git add backend/src/main/java/com/tikka/ApiException.java backend/src/main/java/com/tikka/ApiExceptionHandler.java backend/src/test/java/com/tikka/ErrorResponseTests.java
+git commit -m "feat: return api errors as problem details with codes"
+
+git add backend/src/main/java/com/tikka/DemoData.java backend/src/test/java/com/tikka/DemoDataTests.java
+git commit -m "feat: add demo data loaded with the demo profile"
+
+git add docs/fases
+git commit -m "docs: add phase 4 summary"
+
+git push
+```
