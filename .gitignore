@@ -32,3 +32,6 @@ coverage/
 Thumbs.db
 *:Zone.Identifier
 *.log
+
+# Load test output
+load-test/results/
