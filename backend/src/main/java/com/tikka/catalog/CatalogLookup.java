@@ -19,6 +19,28 @@ public class CatalogLookup {
 	public record ZoneInfo(long zoneId, boolean seated, Integer capacity) {
 	}
 
+	/** A zone sold in an event, with what it costs and its capacity (general zones). */
+	public record EventZoneInfo(long zoneId, String name, boolean seated, java.math.BigDecimal price, Integer capacity) {
+	}
+
+	/** A zone of a venue. */
+	public record VenueZone(long id, String name, String type) {
+	}
+
+	/** A venue and its zones. */
+	public record VenueInfo(long id, String name, List<VenueZone> zones) {
+	}
+
+	/** A zone of an event as an organizer or administrator sees it. */
+	public record ZoneDetail(long zoneId, String zoneName, String type, java.math.BigDecimal price, Integer capacity) {
+	}
+
+	/** An event in any status, with its organizer and zones. */
+	public record EventDetail(long id, String name, long venueId, String venueName, String status, Instant startsAt,
+			Instant saleOpensAt, int purchaseLimit, String rejectionReason, long organizerId, String organizerEmail,
+			List<ZoneDetail> zones) {
+	}
+
 	/** A seat; {@code companionOfSeatId} is the accessible seat this one accompanies, if any. */
 	public record SeatInfo(long id, String row, int number, double x, double y, boolean accessible,
 			Long companionSeatId, Long companionOfSeatId) {
@@ -53,6 +75,17 @@ public class CatalogLookup {
 				.optional();
 	}
 
+	/** Every zone sold in the event, by zone id. */
+	public List<EventZoneInfo> zonesOfEvent(long eventId) {
+		return jdbc.sql("""
+				SELECT z.id, z.name, z.type, ez.price, ez.capacity FROM event_zone ez JOIN zone z ON z.id = ez.zone_id
+				WHERE ez.event_id = ? ORDER BY z.id""")
+				.param(eventId)
+				.query((rs, i) -> new EventZoneInfo(rs.getLong(1), rs.getString(2), "SEATED".equals(rs.getString(3)),
+						rs.getBigDecimal(4), (Integer) rs.getObject(5)))
+				.list();
+	}
+
 	/** The price of a place in that zone for that event. */
 	public Optional<java.math.BigDecimal> priceOf(long eventId, long zoneId) {
 		return jdbc.sql("SELECT price FROM event_zone WHERE event_id = ? AND zone_id = ?")
@@ -81,6 +114,63 @@ public class CatalogLookup {
 		return new SeatInfo(rs.getLong("id"), rs.getString("row_label"), rs.getInt("number"), rs.getDouble("x"),
 				rs.getDouble("y"), rs.getBoolean("accessible"), (Long) rs.getObject("companion_seat_id"),
 				(Long) rs.getObject("companion_of"));
+	}
+
+	// ------------------------------------------------------------------ venues and events of any status
+
+	/** The predefined venues, with their zones. */
+	public List<VenueInfo> venues() {
+		return jdbc.sql("SELECT id, name FROM venue ORDER BY id")
+				.query((rs, i) -> new VenueInfo(rs.getLong(1), rs.getString(2), zonesOfVenue(rs.getLong(1))))
+				.list();
+	}
+
+	/** The zones of a venue (empty if there is no such venue). */
+	public List<VenueZone> zonesOfVenue(long venueId) {
+		return jdbc.sql("SELECT id, name, type FROM zone WHERE venue_id = ? ORDER BY id")
+				.param(venueId)
+				.query((rs, i) -> new VenueZone(rs.getLong(1), rs.getString(2), rs.getString(3)))
+				.list();
+	}
+
+	public boolean venueExists(long venueId) {
+		return jdbc.sql("SELECT count(*) FROM venue WHERE id = ?").param(venueId).query(Integer.class).single() > 0;
+	}
+
+	/** The event whatever its status. */
+	public Optional<EventDetail> eventDetail(long eventId) {
+		return jdbc.sql(EVENT_COLUMNS + " WHERE e.id = ?").param(eventId).query(CatalogLookup::event).optional()
+				.map(this::withZones);
+	}
+
+	/** Ids of the events of an organizer, any status, oldest first. */
+	public List<Long> eventIdsOfOrganizer(long organizerId) {
+		return jdbc.sql("SELECT id FROM event WHERE organizer_id = ? ORDER BY id").param(organizerId)
+				.query(Long.class).list();
+	}
+
+	private static final String EVENT_COLUMNS = """
+			SELECT e.id, e.name, e.venue_id, v.name AS venue_name, e.status, e.starts_at, e.sale_opens_at,
+			       e.purchase_limit, e.rejection_reason, e.organizer_id, a.email
+			FROM event e JOIN venue v ON v.id = e.venue_id JOIN account a ON a.id = e.organizer_id""";
+
+	private static EventDetail event(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
+		return new EventDetail(rs.getLong("id"), rs.getString("name"), rs.getLong("venue_id"),
+				rs.getString("venue_name"), rs.getString("status"), rs.getTimestamp("starts_at").toInstant(),
+				rs.getTimestamp("sale_opens_at").toInstant(), rs.getInt("purchase_limit"),
+				rs.getString("rejection_reason"), rs.getLong("organizer_id"), rs.getString("email"), List.of());
+	}
+
+	private EventDetail withZones(EventDetail e) {
+		List<ZoneDetail> zones = jdbc.sql("""
+				SELECT z.id, z.name, z.type, ez.price, ez.capacity FROM event_zone ez JOIN zone z ON z.id = ez.zone_id
+				WHERE ez.event_id = ? ORDER BY z.id""")
+				.param(e.id())
+				.query((rs, i) -> new ZoneDetail(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getBigDecimal(4),
+						(Integer) rs.getObject(5)))
+				.list();
+		return new EventDetail(e.id(), e.name(), e.venueId(), e.venueName(), e.status(), e.startsAt(), e.saleOpensAt(),
+				e.purchaseLimit(), e.rejectionReason(), e.organizerId(), e.organizerEmail(), zones);
 	}
 
 }
