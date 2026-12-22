@@ -18,10 +18,8 @@ class AccountUserDetailsService implements UserDetailsService {
 	@Override
 	public UserDetails loadUserByUsername(String email) {
 		Account account = accounts.findByEmail(email).orElseThrow(() -> new UsernameNotFoundException(email));
-		return org.springframework.security.core.userdetails.User.withUsername(account.getEmail())
-				.password(account.getPasswordHash())
-				.authorities(AuthorityUtils.createAuthorityList("ROLE_" + account.getRole()))
-				.build();
+		return new AccountPrincipal(account.getId(), account.getEmail(), account.getPasswordHash(),
+				AuthorityUtils.createAuthorityList("ROLE_" + account.getRole()));
 	}
 
 }
