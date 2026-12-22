@@ -17,7 +17,7 @@ Control general del proyecto. Lee la descripción de cada fase antes de empezarl
 - [x] [6. Pedidos y pago](#6-pedidos-y-pago)
 - [x] [7. Tiempo real y recomendaciones](#7-tiempo-real-y-recomendaciones)
 - [x] [8. Organizador y administrador](#8-organizador-y-administrador)
-- [ ] [9. Prueba de carga](#9-prueba-de-carga)
+- [x] [9. Prueba de carga](#9-prueba-de-carga)
 - [ ] [10. Frontend](#10-frontend)
 - [ ] [11. Cierre de la v1](#11-cierre-de-la-v1)
 
@@ -149,6 +149,8 @@ Un proyecto vacío que ya compila, arranca y se prueba solo: backend, frontend, 
 **Qué vas a aprender.** Pruebas de carga, percentiles y encontrar cuellos de botella.
 
 **Terminada cuando** se cumplen los [criterios de éxito](../plan/01-alcance.md#criterios-de-éxito-de-la-v1), o está documentado cuál no y por qué.
+
+**Detalle:** [fase-9.md](fase-9.md)
 
 ## 10. Frontend
 
