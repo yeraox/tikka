@@ -1,0 +1,39 @@
+-- ARGV: reservation id, account, event, zone, 'SEATED'|'GENERAL', quantity, event limit, already bought,
+--       capacity (general zones), duration ms, then the seat ids.
+local rid, acct, event, zone, kind = ARGV[1], ARGV[2], ARGV[3], ARGV[4], ARGV[5]
+local qty, limit, bought = tonumber(ARGV[6]), tonumber(ARGV[7]), tonumber(ARGV[8])
+local capacity, duration = tonumber(ARGV[9]), tonumber(ARGV[10])
+local seats = {}
+for i = 11, #ARGV do seats[#seats + 1] = ARGV[i] end
+
+local now = nowMs()
+purgeAccount(acct, now)
+purgeZone(event, zone, now)
+
+if redis.call('HEXISTS', 'acct:' .. acct, event) == 1 then return {'ALREADY_RESERVED_IN_EVENT'} end
+if redis.call('HLEN', 'acct:' .. acct) >= 2 then return {'TOO_MANY_ACTIVE_RESERVATIONS'} end
+if bought + qty > limit then return {'PURCHASE_LIMIT_EXCEEDED'} end
+
+if kind == 'SEATED' then
+  local unavailable = {}
+  for _, seat in ipairs(seats) do
+    if redis.call('HEXISTS', 'held:' .. event, seat) == 1 or redis.call('SISMEMBER', 'sold:' .. event, seat) == 1 then
+      unavailable[#unavailable + 1] = seat
+    end
+  end
+  if #unavailable > 0 then return {'SEATS_UNAVAILABLE', unpack(unavailable)} end
+  for _, seat in ipairs(seats) do redis.call('HSET', 'held:' .. event, seat, rid) end
+else
+  local held = tonumber(redis.call('GET', 'zcnt:' .. event .. ':' .. zone) or '0')
+  local sold = tonumber(redis.call('GET', 'soldcnt:' .. event .. ':' .. zone) or '0')
+  if held + sold + qty > capacity then return {'ZONE_FULL'} end
+  redis.call('INCRBY', 'zcnt:' .. event .. ':' .. zone, qty)
+end
+
+local exp = now + duration
+redis.call('HSET', 'res:' .. rid, 'acct', acct, 'event', event, 'zone', zone, 'qty', qty,
+  'seats', table.concat(seats, ','), 'exp', tostring(exp), 'ext', '0', 'state', 'HELD')
+redis.call('ZADD', 'zexp:' .. event .. ':' .. zone, exp, rid)
+redis.call('ZADD', 'exp:all', exp, rid)
+redis.call('HSET', 'acct:' .. acct, event, rid)
+return {'OK', tostring(exp)}

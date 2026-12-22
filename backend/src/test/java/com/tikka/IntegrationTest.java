@@ -7,6 +7,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.RedisCallback;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MockMvcTester.MockMvcRequestBuilder;
@@ -26,6 +28,9 @@ public abstract class IntegrationTest {
 	@Autowired
 	protected JdbcTemplate jdbc;
 
+	@Autowired
+	private StringRedisTemplate redis;
+
 	protected TestFixtures fixtures;
 
 	/** Sends the CSRF token the way the frontend does: from the XSRF-TOKEN cookie, echoed in a header. */
@@ -42,6 +47,10 @@ public abstract class IntegrationTest {
 				           WHERE schemaname = 'public' AND tablename <> 'flyway_schema_history'
 				  LOOP EXECUTE 'TRUNCATE TABLE ' || quote_ident(t) || ' CASCADE'; END LOOP;
 				END $$""");
+		redis.execute((RedisCallback<Object>) connection -> {
+			connection.serverCommands().flushAll();
+			return null;
+		});
 		fixtures = new TestFixtures(jdbc);
 	}
 

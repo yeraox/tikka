@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -44,6 +45,79 @@ public class TestFixtures {
 		return jdbc.queryForObject("""
 				INSERT INTO event_zone (event_id, zone_id, price, capacity)
 				VALUES (?, ?, ?, ?) RETURNING id""", Long.class, eventId, zoneId, new BigDecimal(price), capacity);
+	}
+
+	/** Sets the per-account purchase limit of an event. */
+	public void purchaseLimit(long eventId, int limit) {
+		jdbc.update("UPDATE event SET purchase_limit = ? WHERE id = ?", limit, eventId);
+	}
+
+	/** A plain seat. Its position is derived from the row and number so every seat has a distinct one. */
+	public long seat(long zoneId, String row, int number) {
+		return seat(zoneId, row, number, number * 10.0, (row.charAt(0) - 'A') * 10.0 + 5.0);
+	}
+
+	public long seat(long zoneId, String row, int number, double x, double y) {
+		return jdbc.queryForObject("""
+				INSERT INTO seat (zone_id, row_label, number, x, y) VALUES (?, ?, ?, ?, ?) RETURNING id""",
+				Long.class, zoneId, row, number, x, y);
+	}
+
+	/** Seats 1..count of one row, in number order. */
+	public long[] seats(long zoneId, String row, int count) {
+		long[] ids = new long[count];
+		for (int number = 1; number <= count; number++) {
+			ids[number - 1] = seat(zoneId, row, number);
+		}
+		return ids;
+	}
+
+	/** An accessible seat at {@code number} and its companion seat at {@code number + 1}. Returns {accessible, companion}. */
+	public long[] accessibleSeatWithCompanion(long zoneId, String row, int number) {
+		long companion = seat(zoneId, row, number + 1);
+		long accessible = jdbc.queryForObject("""
+				INSERT INTO seat (zone_id, row_label, number, x, y, accessible, companion_seat_id)
+				VALUES (?, ?, ?, ?, ?, TRUE, ?) RETURNING id""", Long.class,
+				zoneId, row, number, number * 10.0, (row.charAt(0) - 'A') * 10.0 + 5.0, companion);
+		return new long[] { accessible, companion };
+	}
+
+	/** An accessible seat without a companion. */
+	public long accessibleSeat(long zoneId, String row, int number) {
+		return jdbc.queryForObject("""
+				INSERT INTO seat (zone_id, row_label, number, x, y, accessible)
+				VALUES (?, ?, ?, ?, ?, TRUE) RETURNING id""", Long.class,
+				zoneId, row, number, number * 10.0, (row.charAt(0) - 'A') * 10.0 + 5.0);
+	}
+
+	// ---------------------------------------------------------------- orders (phase 6)
+
+	public long accountId(String email) {
+		return jdbc.queryForObject("SELECT id FROM account WHERE email = ?", Long.class, email);
+	}
+
+	/** An order row as PostgreSQL would hold it, with no seats and no Redis counterpart. */
+	public UUID order(long accountId, long eventId, long zoneId, int quantity, String status) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("""
+				INSERT INTO orders (id, account_id, reservation_id, event_id, zone_id, quantity, amount, status,
+				                    attempt, card_last4, card_fingerprint)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, '4242', ?)""",
+				id, accountId, UUID.randomUUID(), eventId, zoneId, quantity, new BigDecimal("0.00"), status,
+				"fingerprint-" + id);
+		return id;
+	}
+
+	/** Links a seat to an order. {@code active} is true while the order is PENDING or PAID. */
+	public void orderSeat(UUID orderId, long eventId, long seatId, boolean active) {
+		jdbc.update("INSERT INTO order_seat (order_id, event_id, seat_id, active) VALUES (?, ?, ?, ?)",
+				orderId, eventId, seatId, active);
+	}
+
+	/** Turns an order into a refunded one, as a refund would: its seats stop being active. */
+	public void refund(String orderId) {
+		jdbc.update("UPDATE orders SET status = 'REFUNDED' WHERE id = ?::uuid", orderId);
+		jdbc.update("UPDATE order_seat SET active = FALSE WHERE order_id = ?::uuid", orderId);
 	}
 
 	private long organizer() {
