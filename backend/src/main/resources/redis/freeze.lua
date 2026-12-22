@@ -5,7 +5,7 @@ local r = load(rid)
 if not r or r.acct ~= acct then return {'NOT_FOUND'} end
 if r.state == 'PAYING' then return {'PAYMENT_IN_PROGRESS'} end
 local exp = tonumber(r.exp)
-if exp <= now then free(rid) return {'NOT_FOUND'} end
+if exp <= now then free(rid, 'expired') return {'NOT_FOUND'} end
 redis.call('HSET', 'res:' .. rid, 'state', 'PAYING', 'rem', tostring(exp - now), 'exp', '')
 redis.call('ZREM', 'zexp:' .. r.event .. ':' .. r.zone, rid)
 redis.call('ZREM', 'exp:all', rid)

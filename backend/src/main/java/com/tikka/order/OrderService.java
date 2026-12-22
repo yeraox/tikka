@@ -20,6 +20,7 @@ import com.tikka.catalog.CatalogLookup;
 import com.tikka.catalog.CatalogLookup.SaleInfo;
 import com.tikka.order.OrderViews.OrderView;
 import com.tikka.order.OrderViews.TicketView;
+import com.tikka.realtime.Notifications;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -58,14 +59,17 @@ class OrderService {
 
 	private final OrderProperties properties;
 
+	private final Notifications notifications;
+
 	OrderService(JdbcClient jdbc, TransactionTemplate tx, ReservationHolds holds, PaymentGateway gateway,
-			CatalogLookup catalog, OrderProperties properties) {
+			CatalogLookup catalog, OrderProperties properties, Notifications notifications) {
 		this.jdbc = jdbc;
 		this.tx = tx;
 		this.holds = holds;
 		this.gateway = gateway;
 		this.catalog = catalog;
 		this.properties = properties;
+		this.notifications = notifications;
 	}
 
 	// ------------------------------------------------------------------ paying
@@ -206,6 +210,7 @@ class OrderService {
 				if (outcome == PaymentOutcomes.Outcome.APPROVED) {
 					setStatus(order.id(), "REFUNDED");
 					afterCommit.add(() -> gateway.refund(order.id()));
+					afterCommit.add(() -> notifications.orderChanged(order.accountId(), order.id().toString(), "REFUNDED", false));
 				}
 			}
 			default -> {
@@ -216,6 +221,7 @@ class OrderService {
 
 	private void pay(OrderRow order, List<Runnable> afterCommit) {
 		setStatus(order.id(), "PAID");
+		afterCommit.add(() -> notifications.orderChanged(order.accountId(), order.id().toString(), "PAID", false));
 		List<Long> seats = seatsOf(order.id());
 		if (seats.isEmpty()) {
 			for (int i = 0; i < order.quantity(); i++) {
@@ -236,6 +242,7 @@ class OrderService {
 		int failed = jdbc.sql("SELECT count(*) FROM orders WHERE account_id = ? AND event_id = ? AND status = 'FAILED'")
 				.param(order.accountId()).param(order.eventId()).query(Integer.class).single();
 		String reservation = order.reservationId().toString();
+		afterCommit.add(() -> notifications.orderChanged(order.accountId(), order.id().toString(), "FAILED", failed == 1));
 		if (failed == 1) {
 			afterCommit.add(() -> guarded("return reservation " + reservation + " after a declined charge",
 					() -> holds.thaw(reservation, properties.minRetryTime())));
@@ -254,6 +261,7 @@ class OrderService {
 				.query(UUID.class).list();
 		for (UUID id : stale) {
 			String[] reservation = new String[1];
+			long[] account = new long[1];
 			Boolean expired = tx.execute(status -> {
 				int changed = jdbc.sql("UPDATE orders SET status = 'EXPIRED', updated_at = now() WHERE id = ? AND status = 'PENDING'")
 						.param(id).update();
@@ -263,10 +271,12 @@ class OrderService {
 				jdbc.sql("UPDATE order_seat SET active = FALSE WHERE order_id = ?").param(id).update();
 				reservation[0] = jdbc.sql("SELECT reservation_id::text FROM orders WHERE id = ?").param(id)
 						.query(String.class).single();
+				account[0] = jdbc.sql("SELECT account_id FROM orders WHERE id = ?").param(id).query(Long.class).single();
 				return true;
 			});
 			if (Boolean.TRUE.equals(expired)) {
 				guarded("release the reservation of the expired order " + id, () -> holds.cancel(reservation[0]));
+				notifications.orderChanged(account[0], id.toString(), "EXPIRED", false);
 			}
 		}
 	}

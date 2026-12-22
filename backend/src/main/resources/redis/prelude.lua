@@ -24,14 +24,33 @@ local function load(rid)
   return r
 end
 
--- Releases everything a reservation holds.
-local function free(rid)
+-- Changes are announced on Redis pub/sub in the same atomic step that makes them, so a subscriber never
+-- sees a change that did not happen, nor misses one that did (docs/fases/fase-7.md):
+--   avail:{event}   {kind='seats', zoneId, status='HELD'|'FREE'|'SOLD', seatIds}  or  {kind='places', zoneId, held, sold}
+--   user:{account}  {kind='reservation-expired', reservationId, eventId}
+local function announceSeats(event, zone, status, seatList)
+  if #seatList == 0 then return end
+  redis.call('PUBLISH', 'avail:' .. event,
+    cjson.encode({kind = 'seats', zoneId = tonumber(zone), status = status, seatIds = seatList}))
+end
+
+local function announcePlaces(event, zone)
+  redis.call('PUBLISH', 'avail:' .. event, cjson.encode({kind = 'places', zoneId = tonumber(zone),
+    held = tonumber(redis.call('GET', 'zcnt:' .. event .. ':' .. zone) or '0'),
+    sold = tonumber(redis.call('GET', 'soldcnt:' .. event .. ':' .. zone) or '0')}))
+end
+
+-- Releases everything a reservation holds. mode: 'quiet' (the caller announces), 'released' (the places
+-- are announced as free) or 'expired' (the same, and the owner is told it expired).
+local function free(rid, mode)
   local r = load(rid)
   if not r then return end
+  local freed = {}
   if r.seats ~= '' then
     for seat in string.gmatch(r.seats, '[^,]+') do
       if redis.call('HGET', 'held:' .. r.event, seat) == rid then
         redis.call('HDEL', 'held:' .. r.event, seat)
+        freed[#freed + 1] = tonumber(seat)
       end
     end
   else
@@ -44,11 +63,18 @@ local function free(rid)
     redis.call('HDEL', 'acct:' .. r.acct, r.event)
   end
   redis.call('DEL', 'res:' .. rid)
+  if mode ~= 'quiet' then
+    if r.seats ~= '' then announceSeats(r.event, r.zone, 'FREE', freed) else announcePlaces(r.event, r.zone) end
+    if mode == 'expired' then
+      redis.call('PUBLISH', 'user:' .. r.acct,
+        cjson.encode({kind = 'reservation-expired', reservationId = rid, eventId = tonumber(r.event)}))
+    end
+  end
 end
 
 local function purgeZone(event, zone, now)
   for _, rid in ipairs(redis.call('ZRANGEBYSCORE', 'zexp:' .. event .. ':' .. zone, '-inf', now)) do
-    free(rid)
+    free(rid, 'expired')
   end
 end
 
@@ -66,7 +92,7 @@ local function purgeAccount(acct, now)
     if not r then
       redis.call('HDEL', 'acct:' .. acct, event)
     elseif not live(r, now) then
-      free(rid)
+      free(rid, 'expired')
     end
   end
 end

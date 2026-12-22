@@ -27,7 +27,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 class RedisOutageFilter extends OncePerRequestFilter implements Ordered {
 
 	private static final String[] PATTERNS = { "/api/reservations", "/api/reservations/**",
-			"/api/events/*/reservations", "/api/events/*/zones/**" };
+			"/api/events/*/reservations", "/api/events/*/zones/**", "/api/events/*/recommendations",
+			"/api/me/stream" };
 
 	private final AntPathMatcher matcher = new AntPathMatcher();
 

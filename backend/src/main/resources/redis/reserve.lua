@@ -36,4 +36,11 @@ redis.call('HSET', 'res:' .. rid, 'acct', acct, 'event', event, 'zone', zone, 'q
 redis.call('ZADD', 'zexp:' .. event .. ':' .. zone, exp, rid)
 redis.call('ZADD', 'exp:all', exp, rid)
 redis.call('HSET', 'acct:' .. acct, event, rid)
+if kind == 'SEATED' then
+  local held = {}
+  for _, seat in ipairs(seats) do held[#held + 1] = tonumber(seat) end
+  announceSeats(event, zone, 'HELD', held)
+else
+  announcePlaces(event, zone)
+end
 return {'OK', tostring(exp)}
