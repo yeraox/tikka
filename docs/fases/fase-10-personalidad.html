@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><title>Tikka · personalidad (exploración)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700;800&family=Barlow+Condensed:wght@500;600;700&family=Bricolage+Grotesque:wght@600;700;800&family=Schibsted+Grotesk:wght@600;700;800&family=Gloock&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F6F3F2;--sf:#fff;--ln:#DDD3D6;--ink:#1A1215;--mu:#5E4F55;--br:#7A1631;--br2:#6A1229;--brass:#B8892B;--teal:#2E6F73;--ind:#4A4E9C;--al:#C2410C}
+*{box-sizing:border-box}body{margin:0;background:#d8d4d2;color:var(--ink);font:15px/1.4 'Atkinson Hyperlegible Next',system-ui,sans-serif;padding:24px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:28px 0 10px}p.s{max-width:78ch;color:#444;margin:0 0 14px}
+.row{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.logos{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+.lg{background:#fff;border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:12px}.lg small{color:#555;font-size:12px}
+.wm{font-weight:800;color:var(--br);letter-spacing:-.02em;line-height:1;white-space:nowrap}
+.wm.on{background:var(--br);color:#fff;padding:12px 16px;border-radius:8px}
+.wm .i{display:inline-block;height:.86em;width:.2em;vertical-align:-.086em;margin:0 .01em}
+.sizes{display:flex;align-items:flex-end;gap:18px}
+.tile{width:84px;height:84px;background:var(--br);border-radius:20px;display:grid;place-items:center;position:relative}
+.tile svg{height:62px}
+.ph{width:390px;background:var(--bg);border-radius:18px;overflow:hidden;border:1px solid #0004;font-size:14px}
+.top{background:var(--br);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:10px 14px}.top .wm{font-size:26px;color:#fff}.top>span:last-child{font-size:12px}
+.bd{padding:14px}h3{font:600 12px 'Atkinson Hyperlegible Next';letter-spacing:0;color:var(--mu);margin:14px 0 6px}
+.search{background:#fff;border:1px solid var(--ln);border-radius:10px;padding:10px 12px;color:var(--mu);margin-bottom:10px}
+.tk{--x:86px;display:flex;background:#fff;margin-bottom:10px;border-radius:10px;min-height:92px;filter:drop-shadow(0 1px 0 var(--ln));
+ -webkit-mask:radial-gradient(circle 8px at var(--x) 0,#0000 97%,#000) top/100% 51% no-repeat,radial-gradient(circle 8px at var(--x) 100%,#0000 97%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle 8px at var(--x) 0,#0000 97%,#000) top/100% 51% no-repeat,radial-gradient(circle 8px at var(--x) 100%,#0000 97%,#000) bottom/100% 51% no-repeat}
+.tk .d{width:var(--x);display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:2px dashed var(--ln);font-family:'Barlow Condensed';font-weight:700}
+.tk .d b{font-size:34px;line-height:1}.tk .d i{font-style:normal;font-size:14px;letter-spacing:.08em}
+.tk .m{padding:10px 12px;flex:1;display:flex;flex-direction:column;gap:2px}.tk .m .n{font:400 19px/1.15 'Gloock',serif}.tk .m .v{font-size:12px;color:var(--mu)}
+.tag{display:inline-flex;gap:5px;align-items:center;font-size:12px;font-weight:700;border:1.5px solid;border-radius:20px;padding:2px 8px;margin-top:4px;align-self:flex-start}
+.pr{font-family:'Barlow Condensed';font-weight:700;font-size:16px;margin-top:auto}
+.cur{height:200px;position:relative;background:var(--bg);border-bottom:1px solid var(--ln);overflow:hidden}
+.cur .rod{position:absolute;top:0;left:0;right:0;height:7px;background:var(--brass);z-index:2}
+.cur .h{position:absolute;top:7px;bottom:0;width:calc(50% - 6px);background:repeating-linear-gradient(90deg,var(--br) 0 20px,var(--br2) 20px 40px)}
+.cur .l{left:0;border-bottom-right-radius:70px 90px}.cur .r{right:0;border-bottom-left-radius:70px 90px}
+.cur .stage{position:absolute;left:50%;top:60px;transform:translateX(-50%);font:400 22px 'Gloock';text-align:center;width:60%;z-index:1;color:var(--ink)}
+.plates{display:flex;gap:10px;justify-content:center;margin:12px 0 6px}
+.pl{width:78px;height:78px;border-radius:50%;background:var(--brass);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 0 0 4px var(--bg),inset 0 0 0 5.5px var(--ink);font-family:'Barlow Condensed';font-weight:700}
+.pl b{font-size:30px;line-height:1}.pl i{font-style:normal;font-size:12px;letter-spacing:.08em}
+.btn{display:block;text-align:center;font-weight:800;border-radius:10px;padding:13px;background:var(--br);color:#fff}.btn.off{background:transparent;color:var(--mu);border:1.5px solid var(--ln)}
+.seg{display:flex;background:#fff;border:1px solid var(--ln);border-radius:10px;padding:3px;margin-bottom:8px}.seg span{flex:1;text-align:center;padding:7px 2px;border-radius:8px;font-size:12.5px;font-weight:700;color:var(--mu)}
+.seg .on{background:var(--teal);color:#fff}.seg .on1{background:var(--brass);color:var(--ink)}
+.map{background:#fff;border:1px solid var(--ln);border-radius:12px;padding:10px 6px 8px;margin-bottom:10px}
+.stg{margin:0 auto 8px;width:70%;text-align:center;font:600 10px 'Atkinson Hyperlegible Next';letter-spacing:.14em;background:var(--ink);color:#fff;border-radius:3px 3px 12px 12px;padding:3px}
+.zone{background:#B8892B1F;border-radius:8px;padding:6px 4px}
+.sr{display:flex;align-items:center;justify-content:center;gap:3px;margin:3px 0}.sr em{width:14px;font-style:normal;font-size:11px;color:var(--mu);text-align:center}.sr .g{width:12px}
+.sr svg{width:28px;height:32px;overflow:visible}
+.free,.acc{--f:#fff;--s:var(--ink);--p:none}.taken{--f:var(--ink);--s:var(--ink);--p:none}.sel{--f:var(--br);--s:var(--br);--p:var(--brass)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--mu);align-items:center}.leg svg{width:16px;height:18px;vertical-align:middle}
+.sheet{background:#fff;border-top:1px solid var(--ln);border-radius:16px 16px 0 0;padding:12px 14px 14px;margin:0 -14px -14px}
+.rec{display:flex;gap:10px;align-items:center;border:1px solid var(--ln);border-radius:12px;padding:10px;margin:8px 0 10px}.rec .pl2{flex:none;width:44px;height:44px;border-radius:50%;background:var(--brass);display:grid;place-items:center;font:700 18px 'Barlow Condensed';box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 4.5px var(--ink)}
+.rec b{display:block}.rec span{font-size:12px;color:var(--mu)}
+.note{font-size:12.5px;color:var(--mu);max-width:78ch}
+.stad{display:grid;grid-template-columns:1fr 2fr 2fr 2fr 1fr;grid-template-rows:44px 52px 52px 52px 44px;gap:4px}
+.sec{border-radius:8px;display:grid;place-items:center;font:700 15px 'Barlow Condensed';color:var(--ink);position:relative}
+.sec.z1{background:#B8892B}.sec.z2{background:#2E6F73;color:#fff}.sec.z3{background:#4A4E9C;color:#fff}
+.sec.out{background:repeating-linear-gradient(135deg,#fff 0 5px,#DDD3D6 5px 7px);color:var(--mu);border:1.5px solid var(--ln)}
+.sec.sel{outline:3px solid var(--br);outline-offset:1px}.sec.sel::after{content:"";position:absolute;top:-6px;right:-6px;width:16px;height:16px;border-radius:50%;background:var(--brass);box-shadow:inset 0 0 0 2px #fff,0 0 0 1.5px var(--ink)}
+.pitch{grid-area:2/2/5/5;border:2px solid var(--ink);border-radius:10px;display:grid;place-items:center;font:600 11px 'Atkinson Hyperlegible Next';letter-spacing:.14em;color:var(--mu);background:#fff}
+</style>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="seat" viewBox="0 0 32 36"><g fill="var(--f)" stroke="var(--s)" stroke-width="1.8"><rect x="3" y="16" width="5.5" height="13" rx="2.7"/><rect x="23.5" y="16" width="5.5" height="13" rx="2.7"/><rect x="8" y="2" width="16" height="21" rx="7"/><rect x="6.5" y="21" width="19" height="9" rx="3.6"/></g><circle cx="16" cy="10" r="3.4" fill="var(--p)"/></symbol>
+</defs></svg>
+
+<h1>Tikka · exploración de personalidad (no es el diseño final)</h1>
+<p class="s">Propuesta: <b>la butaca</b> como átomo de la marca (la «i» del logo y cada asiento del mapa), la <b>chapa de latón numerada</b> como detalle repetido (fila, asiento, sector, puerta, cuenta atrás) y la <b>entrada con muesca y perforación</b> como forma de las tarjetas. Todo lo demás es estándar y plano, para que siga siendo simple. Sirve para teatros, pabellones, estadios y salas: no hay telón ni reposabrazos de teatro.</p>
+
+<h2>1 · Logo: marca de texto limpia con chapa de latón + icono de butaca</h2>
+<div class="logos" id="logos"></div>
+
+<h2>2 · Cuatro pantallas móviles (390 px): catálogo, cuenta atrás, mapa de teatro y mapa de estadio</h2>
+<div class="row">
+<div class="ph"><div class="top"><span class="wm" style="font-weight:800"><span data-wm></span></span><span>ES | EN</span></div><div class="bd">
+<div class="search">Buscar un evento</div>
+<h3>Esta semana</h3>
+<div class="tk"><div class="d" style="background:#7A163114"><b>14</b><i>FEB</i></div><div class="m"><span class="n">Noches de Cámara</span><span class="v">Teatro Alameda · 21:00</span><span class="tag" style="color:var(--teal)">● En venta</span><span class="pr">desde 28 €</span></div></div>
+<div class="tk"><div class="d" style="background:#4A4E9C14"><b>21</b><i>FEB</i></div><div class="m"><span class="n">Rock en el Pabellón</span><span class="v">Pabellón Norte · 20:30</span><span class="tag" style="color:var(--mu)">◷ Abre en 2 h 14 min</span><span class="pr">desde 35 €</span></div></div>
+<div class="tk" style="opacity:.62"><div class="d" style="background:#B8892B14"><b>28</b><i>FEB</i></div><div class="m"><span class="n">Gala de Danza</span><span class="v">Teatro Alameda · 19:00</span><span class="tag" style="color:var(--mu)">✕ Agotado</span><span class="pr">—</span></div></div>
+</div></div>
+
+<div class="ph"><div class="top"><span class="wm"><span data-wm></span></span><span>ES | EN</span></div>
+<div class="bd" style="text-align:center"><div style="display:flex;gap:6px;justify-content:center;margin:6px 0 2px"><svg viewBox="0 0 32 36" style="height:30px;--f:#fff;--s:#1A1215;--p:none"><use href="#seat"/></svg><svg viewBox="0 0 32 36" style="height:30px;--f:#fff;--s:#1A1215;--p:none"><use href="#seat"/></svg><svg viewBox="0 0 32 36" style="height:30px;--f:#fff;--s:#1A1215;--p:none"><use href="#seat"/></svg><svg viewBox="0 0 32 36" style="height:30px;--f:#fff;--s:#1A1215;--p:none"><use href="#seat"/></svg><svg viewBox="0 0 32 36" style="height:30px;--f:#fff;--s:#1A1215;--p:none"><use href="#seat"/></svg></div>
+<div style="font:400 22px Gloock;margin-top:8px">Rock en el Pabellón</div><div style="color:var(--mu);font-size:13px">Pabellón Norte · sáb 21 feb · 20:30</div>
+<h3 style="margin-top:16px">La venta abre hoy a las 12:00</h3>
+<div class="plates"><div class="pl"><b>02</b><i>HORAS</i></div><div class="pl"><b>14</b><i>MIN</i></div><div class="pl"><b>05</b><i>SEG</i></div></div>
+<div style="font-size:12.5px;color:var(--mu);margin:8px 0 14px">Cuando llegue a cero podrás elegir tus entradas. Sin sorpresas: el precio final ya está a la vista.</div>
+<div class="btn off">Disponible a las 12:00</div>
+<div style="text-align:left;margin-top:16px;border-top:1px solid var(--ln);padding-top:6px"><h3>Zonas y precios</h3><div style="display:flex;justify-content:space-between;padding:6px 0"><span>■ Pista (de pie)</span><b>35 €</b></div><div style="display:flex;justify-content:space-between;padding:6px 0"><span>■ Grada lateral</span><b>48 €</b></div></div></div></div>
+
+<div class="ph"><div class="top"><span class="wm"><span data-wm></span></span><span>ES | EN</span></div><div class="bd">
+<div style="font:400 19px 'Gloock'">Noches de Cámara</div><div style="font-size:12px;color:var(--mu);margin-bottom:8px">2 entradas · hasta 60 € · sáb 14 feb</div>
+<div class="seg"><span class="on1">Platea 58 €</span><span>Anfiteatro 42 €</span><span>Galería 28 €</span></div>
+<div class="map"><div class="stg">ESCENARIO</div><div class="zone" id="map"></div></div>
+<div class="leg" id="leg"></div>
+<div class="sheet"><span style="font-size:12px;color:var(--mu)">Recomendado para 2 personas</span>
+<div class="rec"><div class="pl2">F</div><div><b>Fila F · asientos 12 y 13</b><span>116,00 € en total · precio final</span></div></div>
+<div class="btn">Reservar 2 asientos</div></div></div></div>
+
+<div class="ph"><div class="top"><span class="wm"><span data-wm></span></span><span>ES | EN</span></div><div class="bd">
+<div style="font:400 19px 'Gloock'">Derbi de la Ciudad</div><div style="font-size:12px;color:var(--mu);margin-bottom:8px">Estadio Norte · dom 22 feb · 18:00 · 2 entradas</div>
+<div class="map" style="padding:8px"><div id="stad" class="stad"></div></div>
+<div class="leg" id="leg2"></div>
+<div class="sheet"><span style="font-size:12px;color:var(--mu)">Grada lateral Este · sector E2</span>
+<div class="rec"><div class="pl2">E2</div><div><b>Quedan 64 asientos</b><span>desde 48 € · precio final · filas 8 a 24</span></div></div>
+<div class="btn">Elegir asientos en E2</div></div></div></div>
+</div>
+
+<h2>3 · Qué rasgos se repiten (y cuáles no)</h2>
+<p class="note">Se repite: la butaca (logo, asientos, selector de cantidad, estados vacíos), la chapa de latón (número de fila, número de asiento, código de la entrada, cuenta atrás), la forma de entrada con muesca (tarjetas de eventos, reservas y entradas) y las chapas en la cuenta atrás de la venta. No se repite: ornamentos en botones, formularios o tablas, ni textos de teatro en los mensajes. El mapa móvil muestra una zona cada vez, con asientos de al menos 28 px (el toque llega a 44 px con el margen) y un selector por fila como alternativa para teclado y lector de pantalla.</p>
+
+<script>
+const seatSvg=(cls,glyph='')=>`<svg class="${cls}" viewBox="0 0 32 36" aria-hidden="true"><use href="#seat"/>${glyph}</svg>`;
+// wordmark
+const dotPlate='<circle cx="7" cy="6" r="5.4" fill="#B8892B"/><circle cx="7" cy="6" r="3" fill="none" stroke="rgba(26,18,21,.35)" stroke-width="1"/>';
+const stem='<path fill="currentColor" d="M2 21a5 5 0 0 1 10 0V53H2z"/>';
+const V={
+ clean:`<svg class="i" viewBox="0 0 14 60" aria-hidden="true">${dotPlate}${stem}</svg>`,
+ seatdot:`<svg class="i" viewBox="0 0 14 60" aria-hidden="true"><svg x="-2" y="-3" width="18" height="20" viewBox="0 0 32 36" overflow="visible"><use href="#seat" style="--f:#B8892B;--s:#B8892B;--p:none"/></svg>${stem}</svg>`,
+ wide:`<svg class="i" viewBox="0 0 24 60" style="width:.34em" aria-hidden="true"><rect x="3" y="14" width="18" height="26" rx="8" fill="currentColor"/><circle cx="12" cy="24" r="3.4" fill="#B8892B"/><rect x="0" y="39.5" width="24" height="13.5" rx="4.5" fill="currentColor"/></svg>`
+};
+const wm=(v)=>`t${V[v]}kka`;
+document.querySelectorAll('[data-wm]').forEach(e=>e.innerHTML=wm('clean'));
+const L=document.getElementById('logos');
+const F="Bricolage Grotesque";
+const card=(f,n,v,extra='')=>`<div class=lg>${extra}<div class=wm style="font-family:'${f}',sans-serif;font-size:96px">${wm(v)}</div><div class=sizes><div class="wm" style="font-family:'${f}';font-size:40px">${wm(v)}</div><div class="wm" style="font-family:'${f}';font-size:20px">${wm(v)}</div><div class="wm on" style="font-family:'${f}';font-size:36px">${wm(v)}</div></div><small>${n}</small></div>`;
+const tile=(h)=>`<div class=tile style="width:${h}px;height:${h}px;border-radius:${h*.24}px"><svg viewBox="0 0 32 36" style="height:${h*.64}px;--f:#fff;--s:#fff;--p:#B8892B"><use href="#seat"/></svg></div>`;
+L.innerHTML+=card(F,"1 · «i» limpia + chapa de latón (la opción segura)","clean");
+L.innerHTML+=`<div class=lg><div style="display:flex;align-items:center;gap:16px">${tile(86)}<div class=wm style="font-family:'${F}';font-size:84px">${wm('clean')}</div></div><div class=sizes style="align-items:center">${tile(32)}<div class=wm style="font-family:'${F}';font-size:30px">${wm('clean')}</div><div class="wm on" style="font-family:'${F}';font-size:30px;display:flex;align-items:center;gap:10px"><span style="display:inline-block;width:30px;height:30px;border-radius:7px;background:#fff;display:grid;place-items:center"><svg viewBox="0 0 32 36" style="height:20px;--f:#7A1631;--s:#7A1631;--p:#B8892B"><use href="#seat"/></svg></span>${wm('clean')}</div></div><small>2 · icono de butaca + marca de texto limpia (la butaca vive en el icono, el mapa y las tarjetas)</small></div>`;
+// map
+const M=document.getElementById('map');const rows='ABCDEF'.split('');
+const state=(r,c)=>({'D3':'taken','D4':'taken','E5':'taken','F2':'taken','F4':'taken','F5':'sel','F6':'sel','C7':'taken','B1':'taken','E1':'acc'}[`${r}${c}`]||'free');
+rows.forEach(r=>{let h=`<div class=sr><em>${r}</em>`;for(let c=1;c<=8;c++){if(c==5)h+='<span class=g></span>';const s=state(r,c);const g=s==='acc'?`<text x="16" y="17" text-anchor="middle" font-size="12" fill="#1A1215">♿</text>`:'';h+=`<svg class="${s}" viewBox="0 0 32 36" aria-label="${r}${c} ${s}"><use href="#seat"/>${g}</svg>`}M.innerHTML+=h+'</div>'});
+document.getElementById('leg').innerHTML=[['free','Libre'],['taken','Ocupado'],['sel','Tu elección'],['acc','Accesible']].map(([s,t])=>`<span>${seatSvg(s,s==='acc'?'<text x="16" y="17" text-anchor="middle" font-size="12">♿</text>':'')} ${t}</span>`).join('');
+
+const S=document.getElementById('stad');let sh='';
+const place=(id,z,r,c,extra='')=>`<div class="sec ${z} ${extra}" style="grid-area:${r}/${c}" aria-label="Sector ${id}">${id}${extra==='out'?'<span style="position:absolute;bottom:1px;font-size:9px">agotado</span>':''}</div>`;
+sh+=place('N1','z2',1,2)+place('N2','z2',1,3)+place('N3','z2',1,4)+place('S1','z2',5,2)+place('S2','z2',5,3,'out')+place('S3','z2',5,4);
+sh+=place('NO','z3',1,1)+place('NE','z3',1,5)+place('SO','z3',5,1)+place('SE','z3',5,5);
+sh+=place('O1','z1',2,1)+place('O2','z1',3,1)+place('O3','z1',4,1)+place('E1','z1',2,5)+place('E2','z1',3,5,'sel')+place('E3','z1',4,5);
+S.innerHTML=sh+'<div class="pitch">CAMPO</div>';
+document.getElementById('leg2').innerHTML='<span><i style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#B8892B;vertical-align:-2px"></i> Lateral 48 €</span><span><i style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#2E6F73;vertical-align:-2px"></i> Fondo 35 €</span><span><i style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#4A4E9C;vertical-align:-2px"></i> Esquina 22 €</span><span>▨ Agotado</span>';
+</script>
