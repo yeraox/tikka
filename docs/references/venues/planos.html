@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><title>Tikka · planos de recinto</title><link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F6F3F2;--ln:#DDD3D6;--ink:#1A1215;--mu:#5E4F55;--br:#7A1631;--brass:#B8892B}
+*{box-sizing:border-box}body{margin:0;background:#999;color:var(--ink);font:14px/1.35 'Atkinson Hyperlegible Next',sans-serif;display:flex;flex-wrap:wrap;gap:20px;padding:20px}
+svg text{font-family:'Atkinson Hyperlegible Next',sans-serif}
+.shot{width:390px;height:760px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;flex:none}
+.shot.d{width:1440px;height:900px}
+.bar{background:var(--br);color:#fff;padding:11px 16px;display:flex;align-items:center;gap:12px;flex:none}
+.bar b{font-size:16px;display:block;line-height:1.2}.bar small{font-size:12.5px}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.tools{display:flex;gap:8px;padding:10px 16px 0;align-items:center;flex:none}
+.chip{background:#fff;border:1px solid #8A7B81;border-radius:10px;padding:0 11px;height:44px;display:flex;align-items:center;gap:6px;font-weight:600;font-size:13.5px;white-space:nowrap}
+.seg{margin-left:auto;display:flex;background:#fff;border:1px solid #8A7B81;border-radius:10px;height:44px;padding:3px}.seg span{display:grid;place-items:center;padding:0 12px;border-radius:7px;font-weight:700;font-size:13.5px}.seg .on{background:var(--br);color:#fff}
+.map{flex:1;min-height:0;display:grid;place-items:center}.map svg{display:block;max-width:100%;max-height:100%}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 16px 10px;font-size:12.5px;justify-content:center;flex:none}.leg span{display:flex;align-items:center;gap:5px}.leg i{width:14px;height:14px;border-radius:4px;border:1.5px solid}
+.sheet{background:#fff;border-top:1px solid var(--ln);padding:14px 16px 16px;flex:none}
+.sheet h2{font-size:18px;line-height:1.2;margin:0}.sheet p{margin:2px 0 12px;color:var(--mu)}
+.top{display:flex;justify-content:space-between;gap:12px}.top strong{font-size:20px;white-space:nowrap}
+.btn{background:var(--br);color:#fff;border-radius:10px;height:48px;display:grid;place-items:center;font-weight:700;font-size:16px}
+.li{display:flex;align-items:center;gap:12px;background:#fff;border-bottom:1px solid var(--ln);padding:0 16px;height:61px}
+.li .q{width:88px}.li .q b{font-size:19px;display:block;line-height:1.1}.li .q small{color:var(--mu);font-size:12px}
+.li .m{flex:1}.li .m b{display:block}.li .m small{font-size:12.5px;color:var(--mu)}.li>strong{font-size:16px}
+</style><body><script>
+const Z={brass:['#F8F0DC','#E3C274','#96701F'],teal:['#E4F0F0','#93C6C8','#2E6F73'],ind:['#ECEDFB','#B4B8EE','#4A4E9C']};
+const I={back:'M19 12H5M12 19l-7-7 7-7',plus:'M5 12h14M12 5v14',minus:'M5 12h14',wheel:'M10 8v6h5l3 5M10 11h5M7 13a5 5 0 1 0 7 6M10 3.5v.5'};
+const ic=n=>`<svg class="ic" viewBox="0 0 24 24"><path d="${I[n]}"/></svg>`;
+const fmt=n=>n.toLocaleString('es-ES',{useGrouping:'always'});
+let seed=1;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const free=(cap)=>{const r=rnd();return r<.12?0:Math.round(cap*(r<.4?.03+r*.2:r*.85))};
+// polar superellipse: n=2 is an ellipse, higher n is squarer
+const pt=(o,th,d)=>{const a=o.a+d,b=o.b+d,c=Math.cos(th),s=Math.sin(th),r=(Math.abs(c/a)**o.n+Math.abs(s/b)**o.n)**(-1/o.n);return[o.cx+r*c,o.cy+r*s]};
+const poly=(o,t0,t1,d0,d1)=>{const N=14,p=[];for(let i=0;i<=N;i++)p.push(pt(o,t0+(t1-t0)*i/N,d1));for(let i=N;i>=0;i--)p.push(pt(o,t0+(t1-t0)*i/N,d0));return'M'+p.map(q=>q.map(v=>v.toFixed(1)).join(' ')).join('L')+'Z'};
+// splits a tier into sections of equal length along its middle curve
+function tier(o,{d0,d1,count,from=0,to=Math.PI*2,gap=2,first,cap,price,name}){
+ const M=1440,L=[0],T=[from];let prev=pt(o,from,(d0+d1)/2);
+ for(let i=1;i<=M;i++){const t=from+(to-from)*i/M,q=pt(o,t,(d0+d1)/2);L.push(L[i-1]+Math.hypot(q[0]-prev[0],q[1]-prev[1]));T.push(t);prev=q}
+ const at=l=>{let i=L.findIndex(v=>v>=l-1e-6);return T[i<0?M:i]},out=[];
+ for(let k=0;k<count;k++){const t0=at(L[M]*k/count+gap),t1=at(L[M]*(k+1)/count-gap),tm=(t0+t1)/2,[color,eur]=price(tm);
+  const f=free(cap);out.push({id:first+k,name,color,eur,cap,free:f,c:pt(o,tm,(d0+d1)/2),at:v=>poly(o,t0,t1,d0,d0+(d1-d0)*Math.max(v?.07:0,v)),full:poly(o,t0,t1,d0,d1),lvl:poly(o,t0,t1,d0,d0+(d1-d0)*Math.max(f?.07:0,f/cap))})}
+ return out}
+const draw=(s,sel,{fs=15,code=false}={})=>{const [p,m,e]=Z[s.color],on=s.id===sel,[x,y]=s.c,dy=code?fs*.62:fs*.35;
+ return `<g><path d="${s.full}" fill="${on?'#7A1631':s.free?p:'#ECE7E8'}"/>${on||!s.free?'':`<path d="${s.lvl}" fill="${m}"/>`}<path d="${s.full}" fill="none" stroke="${on?'#1A1215':s.free?e:'#A3979B'}" stroke-width="${on?2.5:1.2}" stroke-linejoin="round" ${s.free?'':'stroke-dasharray="3 3"'}/>`+
+ (code?`<text x="${x}" y="${y-fs*.42}" text-anchor="middle" font-size="${fs*.68}" fill="${on?'#fff':'#5E4F55'}">${s.id}</text>`:'')+
+ `<text x="${x}" y="${y+dy}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${on?'#fff':s.free?'#1A1215':'#5E4F55'}">${s.free}</text></g>`};
+const stage=(x,y,w,h,t='ESCENARIO')=>`<rect x="${x-w/2}" y="${y}" width="${w}" height="${h}" rx="5" fill="#1A1215"/><text x="${x}" y="${y+h/2+4}" text-anchor="middle" font-size="11.5" font-weight="700" letter-spacing="1.5" fill="#fff">${t}</text>`;
+// general admission area: same reading, filled bottom to top
+let clip=0;const area=(d,box,color,n,f,cap,x,y,on)=>{const [p,m,e]=Z[color],id='c'+clip++,h=(box[1]-box[0])*f/cap;return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${on?'#7A1631':p}"/>${on?'':`<rect x="0" width="1000" y="${box[1]-h}" height="${h}" fill="${m}" clip-path="url(#${id})"/>`}<path d="${d}" fill="none" stroke="${on?'#1A1215':e}" stroke-width="${on?2.5:1.4}"/><text x="${x}" y="${y}" text-anchor="middle" font-size="22" font-weight="800" fill="${on?'#fff':'#1A1215'}">${fmt(f)}</text><text x="${x}" y="${y+17}" text-anchor="middle" font-size="12.5" fill="${on?'#fff':'#1A1215'}">${n}</text>`};
+const svg=(w,h,s)=>`<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${s}</svg>`;
+const bar=(t,s)=>`<div class="bar">${ic('back')}<div><b>${t}</b><small>${s}</small></div></div>`;
+const tools=(v='Plano',a='2 entradas')=>`<div class="tools"><span class="chip">${a}</span><span class="chip">${ic('wheel')}Accesible</span><span class="seg"><span class="${v=='Plano'?'on':''}">Plano</span><span class="${v=='Lista'?'on':''}">Lista</span></span></div>`;
+const leg=(z)=>`<div class="leg">${z.map(([c,t])=>`<span><i style="background:${Z[c][1]};border-color:${Z[c][2]}"></i>${t}</span>`).join('')}<span><i style="background:#ECE7E8;border-color:#A3979B;border-style:dashed"></i>Agotada</span><span style="flex-basis:100%;justify-content:center;color:var(--mu)">El número indica los asientos libres. Más color, más sitio.</span></div>`;
+const sheet=(h,p,eur,b)=>`<div class="sheet"><div class="top"><h2>${h}</h2><strong>${eur} €</strong></div><p>${p}</p><div class="btn">${b}</div></div>`;
+const shot=(n,h,c='')=>{const d=document.createElement('section');d.className='shot '+c;d.dataset.name=n;d.innerHTML=h;document.body.append(d)};
+const pick=(S,id)=>S.find(s=>s.id===id);
+const lat=t=>Math.abs(Math.cos(t))>.62;
+
+/* Estadio */
+function stadium(){seed=4242;const o={cx:195,cy:212,a:82,b:116,n:2.7};
+ const low=tier(o,{d0:0,d1:44,count:16,from:-Math.PI/2,to:Math.PI*1.5,first:101,cap:120,name:'Grada baja',price:t=>lat(t)?['brass',48]:['teal',35]});
+ const up=tier(o,{d0:49,d1:94,count:22,from:-Math.PI/2,to:Math.PI*1.5,first:201,cap:160,name:'Grada alta',price:t=>lat(t)?['teal',35]:['ind',22]});
+ const pitch=`<g fill="none" stroke="#8FB09B" stroke-width="1.3"><rect x="137" y="122" width="116" height="180" rx="3" fill="#E4EFE7"/><path d="M137 212h116M168 122v24h54v-24M168 302v-24h54v24"/><circle cx="195" cy="212" r="19"/></g>`;
+ const S=[...low,...up];Object.assign(pick(S,105),{cap:72,free:38});return{S,pitch}}
+const st=stadium(),ssel=105,ss=pick(st.S,ssel),sub='Estadio Norte · dom 22 feb · 18:00',L3=[['brass','48 €'],['teal','35 €'],['ind','22 €']];
+shot('M1_estadio-plano',bar('Derbi de la Ciudad',sub)+tools()+`<div class="map">${svg(390,424,st.pitch+st.S.map(s=>draw(s,ssel)).join(''))}</div>`+leg(L3)+sheet(`${ss.name} · sección ${ss.id}`,`Quedan ${ss.free} de ${ss.cap} asientos`,ss.eur,'Ver asientos'));
+const sorted=st.S.filter(s=>s.free>1).sort((a,b)=>b.eur-a.eur||b.free-a.free).slice(0,10);
+shot('M2_estadio-lista',bar('Derbi de la Ciudad',sub)+tools('Lista')+`<div style="padding:12px 16px 8px;display:flex;justify-content:space-between;align-items:center"><b>${st.S.filter(s=>s.free>1).length} secciones con 2 o más libres</b><span style="text-decoration:underline">Precio</span></div><div style="flex:1;overflow:hidden;border-top:1px solid var(--ln)">${sorted.map(s=>`<div class="li"><div class="q"><b>${s.free}</b><small>libres de ${s.cap}</small></div><div class="m"><b>Sección ${s.id}</b><small>${s.name}</small></div><strong>${s.eur} €</strong></div>`).join('')}</div>`);
+
+/* Sección ampliada: filas curvas */
+(()=>{seed=99;let g='';const cx=195,cy=-645,R=700,rows=9,seats=8;const T=new Set();while(T.size<34){const v=Math.floor(rnd()*72);if(![28,29,64,65].includes(v))T.add(v)}
+ for(let r=0;r<rows;r++){const rad=R+r*37,step=36.5/(R+4*37);for(let k=0;k<seats;k++){const an=(k-(seats-1)/2)*step,x=cx+rad*Math.sin(an),y=cy+rad*Math.cos(an);
+  const sel=r==3&&(k==4||k==5),acc=r==8&&k<2,tk=T.has(r*8+k);
+  const f=sel?'#7A1631':tk?'#1A1215':'#fff',s=tk?'#1A1215':acc?'#2E6F73':'#7A1631';
+  g+=`<g transform="translate(${x} ${y}) rotate(${-an*57.3})" fill="${f}" stroke="${s}" stroke-width="1.6" opacity="${tk?.32:1}"><rect x="-13" y="-1" width="5" height="12" rx="2.5"/><rect x="8" y="-1" width="5" height="12" rx="2.5"/><rect x="-8.5" y="-13" width="17" height="19" rx="6"/><rect x="-9.5" y="4" width="19" height="8" rx="3.5"/>${acc?`<path d="M-1 -8v6h4l2 4M-3 -3a3.4 3.4 0 1 0 5 5" fill="none" stroke-width="1.5"/>`:''}${sel?`<circle cy="-4" r="4" fill="#B8892B" stroke="none"/>`:''}</g>`}
+  const an=-((seats-1)/2+.8)*step;g+=`<text x="${cx+rad*Math.sin(an)}" y="${cy+rad*Math.cos(an)+5}" text-anchor="middle" font-size="13" font-weight="${r==3?800:400}" fill="#1A1215">${r+1}</text>`}
+ const mini=`<g transform="translate(318 8) scale(.165)"><rect x="-10" y="-10" width="410" height="444" rx="40" fill="#fff"/>${st.S.map(s=>`<path d="${s.full}" fill="${s.id===ssel?'#7A1631':'#D3C8CC'}"/>`).join('')}</g>`;
+ shot('M3_estadio-seccion',bar(`Grada baja · sección ${ssel}`,'Derbi de la Ciudad · Estadio Norte')+tools()+`<div class="map">${svg(390,440,`<text x="195" y="34" text-anchor="middle" font-size="12.5" font-weight="700" fill="#5E4F55">↑ Campo</text>`+g.replace(/^/,'<g transform="translate(0 30)">')+'</g>'+mini)}</div><div class="leg"><span><i style="background:#fff;border-color:#7A1631"></i>Libre</span><span><i style="background:#B5ADB0;border-color:#B5ADB0"></i>Ocupado</span><span><i style="background:#7A1631;border-color:#7A1631"></i>Tu elección</span><span><i style="background:#fff;border-color:#2E6F73"></i>Accesible</span></div>`+sheet('Fila 4 · asientos 5 y 6','48 € cada una · precio final','96','Reservar 2 asientos'))})();
+
+/* Pabellón: U de gradas, escenario y pista */
+(()=>{seed=77;const o={cx:195,cy:190,a:88,b:126,n:4},a0=-Math.PI*.27,a1=Math.PI*1.27;
+ const S=[...tier(o,{d0:0,d1:44,count:13,from:a0,to:a1,first:101,cap:90,name:'Grada baja',price:()=>['brass',48]}),...tier(o,{d0:49,d1:94,count:17,from:a0,to:a1,first:201,cap:130,name:'Grada alta',price:()=>['ind',30]})];
+ const d='M119 92h152v176q0 36-36 36h-80q-36 0-36-36Z';
+ shot('M4_pabellon-plano',bar('Rock en el Pabellón','Pabellón Norte · sáb 21 feb · 20:30')+tools()+`<div class="map">${svg(390,416,stage(195,46,150,34)+area(d,[92,304],'teal','Pista, de pie',138,600,195,196,true)+S.map(s=>draw(s)).join(''))}</div>`+leg([['teal','Pista 35 €'],['brass','Baja 48 €'],['ind','Alta 30 €']])+sheet('Pista, de pie','Quedan 138 de 600 plazas. Sin asiento asignado',35,'Elegir cantidad'))})();
+
+/* Teatro: abanico */
+(()=>{seed=1234;const o={cx:195,cy:-60,a:150,b:150,n:2},f=(h)=>[Math.PI/2-h,Math.PI/2+h];const T=(d0,d1,count,h,first,cap,name,p)=>tier(o,{d0,d1,count,from:f(h)[0],to:f(h)[1],first,cap,name,price:()=>p});
+ const S=[...T(0,68,3,.62,1,48,'Platea delantera',['brass',58]),...T(74,142,5,.60,4,54,'Platea trasera',['brass',58]),...T(164,212,6,.51,9,40,'Anfiteatro',['teal',42]),...T(230,276,7,.445,15,36,'Galería',['ind',28])];
+ S.reverse();const s=pick(S,6);s.free=17;s.lvl=s.full;
+ shot('M5_teatro-plano',bar('Noches de Cámara','Teatro Alameda · sáb 14 feb · 21:00')+tools()+`<div class="map">${svg(390,384,`<g transform="translate(0 0)">${stage(195,22,190,36)}${S.map(x=>draw(x,6)).join('')}</g>`)}</div>`+leg([['brass','Platea 58 €'],['teal','Anfiteatro 42 €'],['ind','Galería 28 €']])+sheet('Platea trasera, centro','Quedan 17 de 54 asientos',58,'Ver asientos'))})();
+
+/* Sala: pista y balcón */
+(()=>{seed=31;const o={cx:195,cy:176,a:112,b:142,n:4.5};const S=tier(o,{d0:8,d1:54,count:11,from:-Math.PI*.2,to:Math.PI*1.2,first:1,cap:12,name:'Balcón',price:()=>['brass',40]});
+ S.forEach(s=>{if(s.free>9)s.free=7});const d='M89 78h212v178q0 52-52 52h-108q-52 0-52-52Z';
+ shot('M6_sala-plano',bar('Noche Electrónica','Sala Marquesina · vie 20 feb · 23:30')+tools()+`<div class="map">${svg(390,388,stage(195,26,170,38)+area(d,[78,308],'teal','Pista, de pie',41,350,195,190,true)+S.map(s=>draw(s)).join(''))}</div>`+leg([['teal','Pista 18 €'],['brass','Balcón 40 €']])+sheet('Pista, de pie','Quedan 41 de 350 plazas. Sin asiento asignado',18,'Elegir cantidad'))})();
+
+/* Festival: arcos desde el escenario */
+(()=>{const o={cx:195,cy:-10,a:80,b:80,n:2},P=(a,b,d0,d1)=>poly(o,a,b,d0,d1);const q=Math.PI;
+ shot('M7_festival-plano',bar('Festival del Valle','Parque del Valle · sáb 6 jun · 17:00')+tools()+`<div class="map">${svg(390,390,(()=>{const D=v=>q/2+v*q/180;return stage(195,12,190,38)+area(P(D(-36),D(36),8,76),[60,146],'brass','VIP, junto al escenario',120,500,195,108)+area(P(D(-12.5),D(20),85,290),[150,360],'teal','General',1240,4000,177,250,true)+area(P(D(-30.5),D(-13.7),85,290),[125,350],'ind','Familias',310,600,300,254)+`<path d="${P(D(21.2),D(30.5),85,290)}" fill="#ECE7E8"/><text transform="translate(74 252) rotate(-64)" text-anchor="middle" font-size="12.5" fill="#5E4F55">Barras y aseos</text>`})())}</div>`+leg([['brass','VIP 140 €'],['teal','General 65 €'],['ind','Familias 40 €']]).replace('los asientos','las plazas')+sheet('General, de pie','Quedan 1.240 de 4.000 plazas',65,'Elegir cantidad'))})();
+
+/* Arena circular */
+(()=>{seed=555;const o={cx:195,cy:195,a:72,b:72,n:2};const S=[...tier(o,{d0:0,d1:50,count:12,from:-Math.PI/2,to:Math.PI*1.5,first:1,cap:50,name:'Tendido bajo',price:()=>['brass',60]}),...tier(o,{d0:55,d1:108,count:18,from:-Math.PI/2,to:Math.PI*1.5,first:13,cap:80,name:'Tendido alto',price:()=>['teal',40]})];
+ const s=pick(S,4);s.free=22;
+ shot('M8_arena-circular-plano',bar('Noche de Circo','Plaza de la Luna · sáb 28 mar · 19:00')+tools()+`<div class="map">${svg(390,390,`<circle cx="195" cy="195" r="62" fill="#fff" stroke="#8A7B81"/><text x="195" y="200" text-anchor="middle" font-size="14" font-weight="700">Pista</text>`+S.map(x=>draw(x,4)).join(''))}</div>`+leg([['brass','Baja 60 €'],['teal','Alta 40 €']])+sheet('Grada baja · sección 4','Quedan 22 de 50 asientos',60,'Ver asientos'))})();
+
+/* Escritorio: el mismo plano girado, con código y número */
+(()=>{seed=4242;const o={cx:460,cy:330,a:236,b:150,n:2.7},side=t=>Math.abs(Math.sin(t))>.62;
+ const S=[...tier(o,{d0:0,d1:78,count:16,from:-Math.PI,to:Math.PI,gap:2.5,first:101,cap:120,name:'Grada baja',price:t=>side(t)?['brass',48]:['teal',35]}),...tier(o,{d0:86,d1:166,count:22,from:-Math.PI,to:Math.PI,gap:2.5,first:201,cap:160,name:'Grada alta',price:t=>side(t)?['teal',35]:['ind',22]})];
+ st.S.forEach((s,i)=>{const x=S[i];x.free=s.free;x.cap=s.cap;x.color=s.color;x.eur=s.eur;x.lvl=x.at(s.free/s.cap)});const s=pick(S,ssel);
+ const p=`<g fill="none" stroke="#8FB09B" stroke-width="1.6"><rect x="276" y="222" width="368" height="216" rx="4" fill="#E4EFE7"/><path d="M460 222v216M276 280h46v100h-46M644 280h-46v100h46"/><circle cx="460" cy="330" r="36"/></g>`;
+ const near=S.filter(x=>x.free>1&&x.eur===s.eur&&x.id!==ssel).sort((a,b)=>b.free-a.free).slice(0,7);
+ shot('M9_estadio-plano-escritorio',`<div class="bar" style="padding:16px 40px">${ic('back')}<div><b style="font-size:20px">Derbi de la Ciudad</b><small style="font-size:14px">${sub}</small></div></div><div style="flex:1;display:grid;grid-template-columns:1fr 380px;min-height:0"><div style="display:flex;flex-direction:column;min-height:0">${tools().replace('padding','x')}<div class="map">${svg(920,664,p+S.map(x=>draw(x,ssel,{fs:21,code:true})).join(''))}</div>${leg(L3)}</div><div style="background:#fff;border-left:1px solid var(--ln);display:flex;flex-direction:column"><div style="padding:28px 28px 24px" class="sheetx"><div class="top"><h2 style="margin:0;font-size:24px;line-height:1.2">${s.name}<br>Sección ${s.id}</h2><strong style="font-size:26px">${s.eur} €</strong></div><p style="margin:8px 0 18px;font-size:16px;color:var(--mu)">Quedan ${s.free} de ${s.cap} asientos</p><div class="btn">Ver asientos</div></div><div style="padding:8px 28px;border-top:1px solid var(--ln)"><b style="display:block;padding:12px 0 8px">Más secciones a ${s.eur} €</b></div>${near.map(x=>`<div class="li" style="padding:0 28px"><div class="q"><b>${x.free}</b><small>libres de ${x.cap}</small></div><div class="m"><b>Sección ${x.id}</b><small>${x.name}</small></div><strong>${x.eur} €</strong></div>`).join('')}</div></div>`,'d')})();
+</script>

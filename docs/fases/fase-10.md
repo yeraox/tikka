@@ -148,10 +148,20 @@ Ver `docs/fases/fase-10-personalidad.html` (ábrelo en el navegador; usa las fue
 2. **La chapa de latón numerada:** letra de fila, número de asiento, sector, puerta, código de la entrada y cifras de la cuenta atrás.
 3. **Tarjetas con forma de entrada:** muesca a cada lado y línea de perforación, en eventos, reservas y entradas.
 
-**Tres tipos de mapa, según el recinto** (el modelo ya distingue zona numerada y zona general):
-- **Filas de asientos:** teatro, o un sector de estadio ya ampliado. Una zona cada vez, con selector arriba.
-- **Vista de sectores:** estadio y pabellón. Bloques por sector, coloreados por precio y con chapa de número; los agotados se marcan con trama y texto. Al tocar un sector se pasa a sus filas.
-- **Zona general:** pista o sala de pie. Barra de aforo y selector de cantidad, sin mapa de asientos.
+**Plano del recinto** (referencias `M1` a `M9` en `docs/references/venues/`). Las mismas reglas para todos los recintos:
+
+- **Forma real:** estadio curvo con dos anillos, pabellón en U, teatro en abanico, arena circular. Nunca bloques cuadrados.
+- **Disponibilidad desde fuera:** cada sección lleva escrito cuántos asientos libres quedan y se llena de color en proporción. El tono indica el precio. Agotada: gris, borde discontinuo y un 0.
+- **Dos pasos:** plano, y al tocar una sección, sus filas con las butacas. Las zonas generales pasan a elegir cantidad.
+- **Plano o Lista** siempre a la vista; la lista tiene los mismos datos y es la vía principal para teclado y lector de pantalla.
+- **Móvil:** el estadio va en vertical para que las secciones ronden los 44 px; en escritorio va apaisado y añade el código de sección.
+
+**Qué falta en el backend** (por aprobar, con sus casos de prueba):
+
+- Cada sección puede ser una `Zone` (mismo precio, su propia disponibilidad), sin cambiar el modelo. Los datos de demo necesitan recintos con muchas más zonas.
+- La disponibilidad se pide hoy zona a zona: con 38 secciones serían 38 peticiones. Hace falta un endpoint con la de todo el evento.
+- La forma de cada sección no existe en el modelo. Propuesta: plantillas de plano en el frontend, porque los recintos son predefinidos.
+- La puerta de acceso tampoco existe: se quita del diseño salvo que se añada.
 
 Cambios respecto al borrador anterior: se descarta el solapamiento de filtros de color (no funciona en móvil); en móvil, asientos de al menos 28 px y, como alternativa para teclado y lector de pantalla, una lista por fila. Los títulos de evento usarían una tipografía con carácter (Gloock en la exploración) y el resto Atkinson Hyperlegible Next y Barlow Condensed. Sin ornamentos en botones, formularios ni tablas, y sin textos «de teatro» en los mensajes.
 
