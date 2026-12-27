@@ -122,8 +122,16 @@ function pay(reservationId, cardNumber) {
   return null;
 }
 
+/** Opens the purchase session of the event: reserving needs one (phase 11). */
+function checkout(eventId) {
+  return expect(post(`/api/events/${eventId}/checkout`, null, 'checkout'), [200], 'checkout');
+}
+
 /** Buys seats of event A: random seats, other ones when somebody was faster. */
 function buySeats(data, id) {
+  if (!checkout(data.a)) {
+    return;
+  }
   let candidates = data.seats.slice();
   const declining = id <= DECLINING_BUYERS;
   const quantity = declining ? 1 : 1 + Math.floor(Math.random() * 2);
@@ -162,6 +170,9 @@ function buySeats(data, id) {
 
 /** Buys places of the general zone of event B until it is full. */
 function buyPlaces(data, id) {
+  if (!checkout(data.b)) {
+    return;
+  }
   const quantity = 1 + Math.floor(Math.random() * 4);
   const res = post(`/api/events/${data.b}/reservations`, { zoneId: data.zoneB, quantity }, 'reserve');
   if (res.status === 409) {
