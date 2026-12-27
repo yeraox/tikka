@@ -40,14 +40,19 @@ class OrganizerController {
 
 	record EventRequest(@NotNull Long venueId, @NotBlank @Size(max = 150) String name, @NotNull Instant startsAt,
 			@NotNull Instant saleOpensAt, @NotNull @Min(1) @Max(10) Integer purchaseLimit,
-			@NotEmpty List<@NotNull @Valid ZoneRequest> zones) {
+			@NotEmpty List<@NotNull @Valid ZoneRequest> zones, String category) {
+
+		/** Optional: an event without one is OTHER. */
+		String categoryOrDefault() {
+			return category == null ? "OTHER" : category;
+		}
 	}
 
 	record ZoneView(long zoneId, String zoneName, String type, String price, Integer capacity) {
 	}
 
 	record EventView(long id, String name, long venueId, String venueName, String status, Instant startsAt,
-			Instant saleOpensAt, int purchaseLimit, String rejectionReason, List<ZoneView> zones) {
+			Instant saleOpensAt, int purchaseLimit, String rejectionReason, String category, List<ZoneView> zones) {
 	}
 
 	private final EventAuthoring events;
@@ -93,7 +98,7 @@ class OrganizerController {
 
 	private static EventView view(EventDetail e) {
 		return new EventView(e.id(), e.name(), e.venueId(), e.venueName(), e.status(), e.startsAt(), e.saleOpensAt(),
-				e.purchaseLimit(), e.rejectionReason(), e.zones().stream()
+				e.purchaseLimit(), e.rejectionReason(), e.category(), e.zones().stream()
 						.map(z -> new ZoneView(z.zoneId(), z.zoneName(), z.type(), z.price().setScale(2).toPlainString(),
 								z.capacity()))
 						.toList());

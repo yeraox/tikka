@@ -55,6 +55,7 @@ class TwoCopiesTests extends RealtimeApiTest {
 	}
 
 	private Response reserveInCopyTwo(Buyer buyer, long eventId, String body) {
+		HttpCalls.postAsBuyer(portTwo, "/api/events/" + eventId + "/checkout", buyer.session().getValue(), "{}");
 		return HttpCalls.postAsBuyer(portTwo, "/api/events/" + eventId + "/reservations",
 				buyer.session().getValue(), body);
 	}

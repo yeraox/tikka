@@ -66,6 +66,12 @@ class RedisReservations implements HoldsRestorer {
 		return answer(run("reserve", args));
 	}
 
+	/** Opens or answers the purchase session: OK, end (ms), extension flag. */
+	Answer checkout(long account, long event, Duration duration) {
+		return answer(run("checkout", List.of(String.valueOf(account), String.valueOf(event),
+				String.valueOf(duration.toMillis()))));
+	}
+
 	Answer extend(String reservationId, long account, Duration extension) {
 		return answer(run("extend", List.of(reservationId, String.valueOf(account), String.valueOf(extension.toMillis()))));
 	}

@@ -37,6 +37,20 @@ class ReservationService {
 		this.properties = properties;
 	}
 
+	/** The purchase session of an account in an event: reservations made in it end when it ends. */
+	record Checkout(long eventId, Instant expiresAt, boolean extended) {
+	}
+
+	Checkout checkout(long account, long eventId) {
+		SaleInfo event = catalog.approvedEvent(eventId)
+				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "EVENT_NOT_FOUND"));
+		if (Instant.now().isBefore(event.saleOpensAt())) {
+			throw new ApiException(HttpStatus.CONFLICT, "SALE_NOT_OPEN");
+		}
+		RedisReservations.Answer answer = store.checkout(account, eventId, properties.duration());
+		return new Checkout(eventId, Instant.ofEpochMilli(Long.parseLong(answer.text(0))), "1".equals(answer.text(1)));
+	}
+
 	ReservationView create(long account, long eventId, Request request) {
 		limitRate(account);
 		SaleInfo event = catalog.approvedEvent(eventId)
@@ -76,6 +90,21 @@ class ReservationService {
 			};
 		}
 		return view(account, id);
+	}
+
+	/** What a buyer has in an event: the limit, what they bought (pending or paid), what they hold and what remains. */
+	record Purchase(int purchaseLimit, int bought, int held, int remaining) {
+	}
+
+	Purchase purchase(long account, long eventId) {
+		SaleInfo event = catalog.approvedEvent(eventId)
+				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "EVENT_NOT_FOUND"));
+		int boughtPlaces = alreadyBought(account, eventId);
+		// A reservation being paid already has its pending order counted as bought.
+		int held = mine(account).stream().filter(r -> r.eventId() == eventId && "HELD".equals(r.status()))
+				.mapToInt(ReservationView::quantity).sum();
+		int remaining = Math.max(0, event.purchaseLimit() - boughtPlaces - held);
+		return new Purchase(event.purchaseLimit(), boughtPlaces, held, remaining);
 	}
 
 	List<ReservationView> mine(long account) {

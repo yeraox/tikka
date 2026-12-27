@@ -23,6 +23,11 @@ public class TestFixtures {
 		return jdbc.queryForObject("INSERT INTO venue (name) VALUES (?) RETURNING id", Long.class, name);
 	}
 
+	/** Sets the kind of venue: STADIUM, ARENA, THEATRE or CLUB. */
+	public void venueType(long venueId, String type) {
+		jdbc.update("UPDATE venue SET type = ? WHERE id = ?", type, venueId);
+	}
+
 	public long zone(long venueId, String name, String type) {
 		return jdbc.queryForObject("INSERT INTO zone (venue_id, name, type) VALUES (?, ?, ?) RETURNING id",
 				Long.class, venueId, name, type);

@@ -42,10 +42,10 @@ class EventAuthoring {
 		validate(request);
 		long id = tx.execute(status -> {
 			long created = jdbc.sql("""
-					INSERT INTO event (venue_id, organizer_id, name, starts_at, sale_opens_at, status, purchase_limit)
-					VALUES (?, ?, ?, ?, ?, 'DRAFT', ?) RETURNING id""")
+					INSERT INTO event (venue_id, organizer_id, name, starts_at, sale_opens_at, status, purchase_limit, category)
+					VALUES (?, ?, ?, ?, ?, 'DRAFT', ?, ?) RETURNING id""")
 					.params(request.venueId(), organizerId, request.name().trim(), Timestamp.from(request.startsAt()),
-							Timestamp.from(request.saleOpensAt()), request.purchaseLimit())
+							Timestamp.from(request.saleOpensAt()), request.purchaseLimit(), request.categoryOrDefault())
 					.query(Long.class).single();
 			insertZones(created, request.zones());
 			return created;
@@ -76,10 +76,10 @@ class EventAuthoring {
 			}
 			else {
 				jdbc.sql("""
-						UPDATE event SET venue_id = ?, name = ?, starts_at = ?, sale_opens_at = ?, purchase_limit = ?
+						UPDATE event SET venue_id = ?, name = ?, starts_at = ?, sale_opens_at = ?, purchase_limit = ?, category = ?
 						WHERE id = ?""")
 						.params(request.venueId(), request.name().trim(), Timestamp.from(request.startsAt()),
-								Timestamp.from(request.saleOpensAt()), request.purchaseLimit(), eventId)
+								Timestamp.from(request.saleOpensAt()), request.purchaseLimit(), request.categoryOrDefault(), eventId)
 						.update();
 				jdbc.sql("DELETE FROM event_zone WHERE event_id = ?").param(eventId).update();
 				insertZones(eventId, request.zones());
@@ -88,7 +88,7 @@ class EventAuthoring {
 		return mine(organizerId, eventId);
 	}
 
-	/** After approval the opening, the venue and the set of zones are fixed; with the sale open so are prices, capacities and the limit. */
+	/** After approval the opening, the venue and the set of zones are fixed; with the sale open so are prices, capacities, the limit and the category. */
 	private void updateApproved(EventDetail current, EventRequest request) {
 		Set<Long> currentZones = current.zones().stream().map(ZoneDetail::zoneId).collect(Collectors.toSet());
 		Set<Long> requestedZones = request.zones().stream().map(ZoneRequest::zoneId).collect(Collectors.toSet());
@@ -97,11 +97,13 @@ class EventAuthoring {
 			throw new ApiException(HttpStatus.CONFLICT, "EVENT_NOT_EDITABLE");
 		}
 		boolean salesOpen = !Instant.now().isBefore(current.saleOpensAt());
-		if (salesOpen && changesMoney(current, request)) {
+		boolean changesCategory = !request.categoryOrDefault().equals(current.category());
+		if (salesOpen && (changesMoney(current, request) || changesCategory)) {
 			throw new ApiException(HttpStatus.CONFLICT, "SALE_OPEN_LOCKED");
 		}
-		jdbc.sql("UPDATE event SET name = ?, starts_at = ?, purchase_limit = ? WHERE id = ?")
-				.params(request.name().trim(), Timestamp.from(request.startsAt()), request.purchaseLimit(), current.id())
+		jdbc.sql("UPDATE event SET name = ?, starts_at = ?, purchase_limit = ?, category = ? WHERE id = ?")
+				.params(request.name().trim(), Timestamp.from(request.startsAt()), request.purchaseLimit(),
+						request.categoryOrDefault(), current.id())
 				.update();
 		for (ZoneRequest zone : request.zones()) {
 			jdbc.sql("UPDATE event_zone SET price = ?, capacity = ? WHERE event_id = ? AND zone_id = ?")
@@ -147,7 +149,12 @@ class EventAuthoring {
 
 	// ------------------------------------------------------------------ validation
 
+	private static final Set<String> CATEGORIES = Set.of("MUSIC", "THEATRE", "DANCE", "SPORT", "OTHER");
+
 	private void validate(EventRequest request) {
+		if (!CATEGORIES.contains(request.categoryOrDefault())) {
+			throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_CATEGORY");
+		}
 		if (!catalog.venueExists(request.venueId())) {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_VENUE");
 		}

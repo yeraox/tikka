@@ -13,7 +13,7 @@ class ModularityTests {
 	void detectsAllModules() {
 		assertThat(modules.stream().map(module -> module.getIdentifier().toString()))
 				.containsExactlyInAnyOrder("account", "admin", "booking", "catalog", "order", "organizer", "payment",
-						"realtime", "recommendation");
+						"realtime", "recommendation", "storefront");
 	}
 
 	@Test

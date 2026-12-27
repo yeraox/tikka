@@ -45,34 +45,43 @@ public abstract class ManagementApiTest extends IntegrationTest {
 
 	/** The body to create or edit an event. A null field is left out of the JSON. */
 	public record EventBody(Long venueId, String name, Instant startsAt, Instant saleOpensAt, Integer purchaseLimit,
-			List<Zone> zones) {
+			List<Zone> zones, String category) {
+
+		public EventBody(Long venueId, String name, Instant startsAt, Instant saleOpensAt, Integer purchaseLimit,
+				List<Zone> zones) {
+			this(venueId, name, startsAt, saleOpensAt, purchaseLimit, zones, null);
+		}
 
 		public EventBody withVenue(long id) {
-			return new EventBody(id, name, startsAt, saleOpensAt, purchaseLimit, zones);
+			return new EventBody(id, name, startsAt, saleOpensAt, purchaseLimit, zones, category);
 		}
 
 		public EventBody withName(String value) {
-			return new EventBody(venueId, value, startsAt, saleOpensAt, purchaseLimit, zones);
+			return new EventBody(venueId, value, startsAt, saleOpensAt, purchaseLimit, zones, category);
 		}
 
 		public EventBody withStartsAt(Instant value) {
-			return new EventBody(venueId, name, value, saleOpensAt, purchaseLimit, zones);
+			return new EventBody(venueId, name, value, saleOpensAt, purchaseLimit, zones, category);
 		}
 
 		public EventBody withSaleOpensAt(Instant value) {
-			return new EventBody(venueId, name, startsAt, value, purchaseLimit, zones);
+			return new EventBody(venueId, name, startsAt, value, purchaseLimit, zones, category);
 		}
 
 		public EventBody withLimit(Integer value) {
-			return new EventBody(venueId, name, startsAt, saleOpensAt, value, zones);
+			return new EventBody(venueId, name, startsAt, saleOpensAt, value, zones, category);
 		}
 
 		public EventBody withZones(List<Zone> value) {
-			return new EventBody(venueId, name, startsAt, saleOpensAt, purchaseLimit, value);
+			return new EventBody(venueId, name, startsAt, saleOpensAt, purchaseLimit, value, category);
 		}
 
 		public EventBody withZones(Zone... value) {
 			return withZones(List.of(value));
+		}
+
+		public EventBody withCategory(String value) {
+			return new EventBody(venueId, name, startsAt, saleOpensAt, purchaseLimit, zones, value);
 		}
 
 		public String json() {
@@ -91,6 +100,9 @@ public abstract class ManagementApiTest extends IntegrationTest {
 			}
 			if (purchaseLimit != null) {
 				fields.add("\"purchaseLimit\": " + purchaseLimit);
+			}
+			if (category != null) {
+				fields.add("\"category\": \"" + category + "\"");
 			}
 			if (zones != null) {
 				fields.add("\"zones\": [" + zones.stream().map(Zone::json).collect(Collectors.joining(", ")) + "]");

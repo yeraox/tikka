@@ -29,6 +29,10 @@ class Event {
 
 	private String status;
 
+	private String category;
+
+	private int purchaseLimit;
+
 	protected Event() {
 	}
 
@@ -42,6 +46,14 @@ class Event {
 
 	Venue getVenue() {
 		return venue;
+	}
+
+	int getPurchaseLimit() {
+		return purchaseLimit;
+	}
+
+	String getCategory() {
+		return category;
 	}
 
 	String getName() {

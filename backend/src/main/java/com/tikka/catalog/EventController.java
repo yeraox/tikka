@@ -30,18 +30,8 @@ class EventController {
 	record ZoneView(Long id, String name, String type, BigDecimal price) {
 	}
 
-	record EventDetail(Long id, String name, Instant startsAt, Instant saleOpensAt, VenueView venue,
-			List<ZoneView> zones) {
-	}
-
-	record EventSummary(Long id, String name, Instant startsAt, Instant saleOpensAt) {
-	}
-
-	@GetMapping
-	List<EventSummary> list() {
-		return events.findByStatusAndStartsAtAfterOrderByStartsAtAsc("APPROVED", Instant.now()).stream()
-				.map(event -> new EventSummary(event.getId(), event.getName(), event.getStartsAt(), event.getSaleOpensAt()))
-				.toList();
+	record EventDetail(Long id, String name, Instant startsAt, Instant saleOpensAt, String category, int purchaseLimit,
+			VenueView venue, List<ZoneView> zones) {
 	}
 
 	@GetMapping("/{id}")
@@ -53,8 +43,8 @@ class EventController {
 				.map(ez -> new ZoneView(ez.getZone().getId(), ez.getZone().getName(), ez.getZone().getType(), ez.getPrice()))
 				.toList();
 		Venue venue = event.getVenue();
-		return new EventDetail(event.getId(), event.getName(), event.getStartsAt(), event.getSaleOpensAt(),
-				new VenueView(venue.getId(), venue.getName()), zones);
+		return new EventDetail(event.getId(), event.getName(), event.getStartsAt(), event.getSaleOpensAt(), event.getCategory(),
+				event.getPurchaseLimit(), new VenueView(venue.getId(), venue.getName()), zones);
 	}
 
 }

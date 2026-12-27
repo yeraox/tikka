@@ -67,6 +67,19 @@ public abstract class BookingApiTest extends IntegrationTest {
 		return new Buyer(email, session);
 	}
 
+	/** An account with another role (ORGANIZER or ADMIN), signed in. Uses the same record as a buyer. */
+	protected Buyer newAccountWithRole(String role) {
+		String email = role.toLowerCase(java.util.Locale.ROOT) + buyerCounter.incrementAndGet() + "@mail.com";
+		String credentials = "{\"email\": \"%s\", \"password\": \"%s\"}".formatted(email, PASSWORD);
+		assertThat(withCsrf(mvc.post().uri("/api/auth/register")).contentType(MediaType.APPLICATION_JSON)
+				.content(credentials)).hasStatus(201);
+		jdbc.update("UPDATE account SET role = ? WHERE email = ?", role, email);
+		Cookie session = mvc.perform(withCsrf(mvc.post().uri("/api/auth/login"))
+				.contentType(MediaType.APPLICATION_JSON).content(credentials)).getResponse().getCookie("SESSION");
+		assertThat(session).as("session cookie after login").isNotNull();
+		return new Buyer(email, session);
+	}
+
 	protected List<Buyer> newBuyers(int count) {
 		ExecutorService pool = Executors.newFixedThreadPool(8);
 		try {
@@ -150,9 +163,34 @@ public abstract class BookingApiTest extends IntegrationTest {
 		return withCsrf(request).cookie(buyer.session());
 	}
 
+	// ---------------------------------------------------------------- purchase session (checkout)
+
+	/** Opens (or returns) the buyer's purchase session for the event: POST /api/events/{id}/checkout. */
+	protected MvcTestResult checkout(Buyer buyer, long eventId) {
+		return mvc.perform(as(buyer, mvc.post().uri("/api/events/{eventId}/checkout", eventId)));
+	}
+
+	/**
+	 * A reservation request as the storefront makes it: reserving needs a purchase session, so it first opens
+	 * one (or picks up the live one, whatever its outcome); use {@link #reserveWithoutCheckoutRequest} to skip that.
+	 */
 	protected MockMvcRequestBuilder reserveRequest(Buyer buyer, long eventId, String body) {
+		checkout(buyer, eventId);
+		return reserveWithoutCheckoutRequest(buyer, eventId, body);
+	}
+
+	protected MockMvcRequestBuilder reserveWithoutCheckoutRequest(Buyer buyer, long eventId, String body) {
 		return as(buyer, mvc.post().uri("/api/events/{eventId}/reservations", eventId))
 				.contentType(MediaType.APPLICATION_JSON).content(body);
+	}
+
+	protected MvcTestResult reserveWithoutCheckout(Buyer buyer, long eventId, String body) {
+		return mvc.perform(reserveWithoutCheckoutRequest(buyer, eventId, body));
+	}
+
+	/** What the buyer has in an event: GET /api/me/events/{id}/purchase. */
+	protected MvcTestResult purchaseStatus(Buyer buyer, long eventId) {
+		return mvc.perform(as(buyer, mvc.get().uri("/api/me/events/{eventId}/purchase", eventId)));
 	}
 
 	protected MvcTestResult reserve(Buyer buyer, long eventId, String body) {

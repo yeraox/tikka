@@ -34,6 +34,8 @@ class ReviewCycleTests extends ManagementApiTest {
 		assertThat(statusOf(host, id)).isEqualTo("APPROVED");
 		MvcTestResult detail = mvc.perform(mvc.get().uri("/api/events/{id}", id));
 		assertThat(text(detail, "$.name")).isEqualTo("Jazz night II");
+		assertThat(mvc.perform(withCsrf(mvc.post().uri("/api/events/{id}/checkout", id)).cookie(ana.session())))
+				.hasStatusOk();
 		MvcTestResult reservation = mvc.perform(withCsrf(mvc.post().uri("/api/events/{id}/reservations", id))
 				.cookie(ana.session()).contentType(MediaType.APPLICATION_JSON)
 				.content("{\"zoneId\": %d, \"seatIds\": [%d, %d]}".formatted(venue.seated(), seats[0], seats[1])));

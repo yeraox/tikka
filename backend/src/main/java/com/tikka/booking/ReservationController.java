@@ -24,11 +24,21 @@ class ReservationController {
 		this.reservations = reservations;
 	}
 
+	@PostMapping("/events/{eventId}/checkout")
+	ReservationService.Checkout checkout(@AuthenticationPrincipal AccountPrincipal buyer, @PathVariable long eventId) {
+		return reservations.checkout(buyer.id(), eventId);
+	}
+
 	@PostMapping("/events/{eventId}/reservations")
 	@ResponseStatus(HttpStatus.CREATED)
 	ReservationView create(@AuthenticationPrincipal AccountPrincipal buyer, @PathVariable long eventId,
 			@RequestBody ReservationService.Request request) {
 		return reservations.create(buyer.id(), eventId, request);
+	}
+
+	@GetMapping("/me/events/{eventId}/purchase")
+	ReservationService.Purchase purchase(@AuthenticationPrincipal AccountPrincipal buyer, @PathVariable long eventId) {
+		return reservations.purchase(buyer.id(), eventId);
 	}
 
 	@GetMapping("/reservations")

@@ -95,12 +95,12 @@ class DemoDataTests extends IntegrationTest {
 	}
 
 	@Test
-	void theDemoGradasOfPabellonNorteHaveTwentyRowsOfTwentyFiveSeats() {
+	void theDemoEastStandOfPabellonNorteHasTwentyRowsOfTwentyFiveSeats() {
 		demoData.load();
 
 		long gradas = jdbc.queryForObject("""
 				SELECT z.id FROM zone z JOIN venue v ON v.id = z.venue_id
-				WHERE v.name = 'Pabell\u00f3n Norte' AND z.name = 'Gradas'""", Long.class);
+				WHERE v.name = 'Pabell\u00f3n Norte' AND z.name = 'Lateral Este'""", Long.class);
 
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM seat WHERE zone_id = ?", Integer.class, gradas))
 				.isEqualTo(500);
@@ -120,6 +120,25 @@ class DemoDataTests extends IntegrationTest {
 		demoData.load();
 
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM seat", Integer.class)).isEqualTo(seats);
+	}
+
+	// Phase 11, case 10: the demo venues look like real ones.
+
+	@Test
+	void everyDemoVenueHasItsKindAndNoMatchSellsThePitch() throws Exception {
+		demoData.load();
+
+		String events = mvc.get().uri("/api/events").exchange().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		java.util.List<String> kinds = com.jayway.jsonpath.JsonPath.read(events, "$[*].venue.type");
+		assertThat(kinds).isNotEmpty().allSatisfy(kind -> assertThat(kind).isIn("STADIUM", "ARENA", "THEATRE", "CLUB"));
+		assertThat(kinds).contains("STADIUM", "ARENA", "THEATRE", "CLUB");
+
+		java.util.List<Integer> matches = com.jayway.jsonpath.JsonPath.read(events, "$[?(@.category == 'SPORT')].id");
+		assertThat(matches).isNotEmpty();
+		for (Integer match : matches) {
+			assertThat(mvc.get().uri("/api/events/{id}", match)).hasStatusOk()
+					.bodyJson().extractingPath("$.zones[?(@.type == 'GENERAL')]").asArray().isEmpty();
+		}
 	}
 
 }

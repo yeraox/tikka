@@ -1,5 +1,6 @@
 -- ARGV: reservation id, account, event, zone, 'SEATED'|'GENERAL', quantity, event limit, already bought,
---       capacity (general zones), duration ms, then the seat ids.
+--       capacity (general zones), duration ms (unused: the purchase session decides), then the seat ids.
+-- Needs a live purchase session ('co:' key, see checkout.lua): the reservation ends when the session ends.
 local rid, acct, event, zone, kind = ARGV[1], ARGV[2], ARGV[3], ARGV[4], ARGV[5]
 local qty, limit, bought = tonumber(ARGV[6]), tonumber(ARGV[7]), tonumber(ARGV[8])
 local capacity, duration = tonumber(ARGV[9]), tonumber(ARGV[10])
@@ -9,6 +10,11 @@ for i = 11, #ARGV do seats[#seats + 1] = ARGV[i] end
 local now = nowMs()
 purgeAccount(acct, now)
 purgeZone(event, zone, now)
+
+local session = 'co:' .. acct .. ':' .. event
+local sessionExp = tonumber(redis.call('HGET', session, 'exp') or '0')
+if sessionExp <= now then return {'CHECKOUT_EXPIRED'} end
+local sessionExt = redis.call('HGET', session, 'ext') or '0'
 
 if redis.call('HEXISTS', 'acct:' .. acct, event) == 1 then return {'ALREADY_RESERVED_IN_EVENT'} end
 if redis.call('HLEN', 'acct:' .. acct) >= 2 then return {'TOO_MANY_ACTIVE_RESERVATIONS'} end
@@ -30,9 +36,9 @@ else
   redis.call('INCRBY', 'zcnt:' .. event .. ':' .. zone, qty)
 end
 
-local exp = now + duration
+local exp = sessionExp
 redis.call('HSET', 'res:' .. rid, 'acct', acct, 'event', event, 'zone', zone, 'qty', qty,
-  'seats', table.concat(seats, ','), 'exp', tostring(exp), 'ext', '0', 'state', 'HELD')
+  'seats', table.concat(seats, ','), 'exp', tostring(exp), 'ext', sessionExt, 'state', 'HELD')
 redis.call('ZADD', 'zexp:' .. event .. ':' .. zone, exp, rid)
 redis.call('ZADD', 'exp:all', exp, rid)
 redis.call('HSET', 'acct:' .. acct, event, rid)

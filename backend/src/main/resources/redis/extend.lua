@@ -10,4 +10,10 @@ local exp = tonumber(r.exp) + extension
 redis.call('HSET', 'res:' .. rid, 'exp', tostring(exp), 'ext', '1')
 redis.call('ZADD', 'zexp:' .. r.event .. ':' .. r.zone, exp, rid)
 redis.call('ZADD', 'exp:all', exp, rid)
+-- The purchase session ends with its reservation.
+local session = 'co:' .. acct .. ':' .. r.event
+if redis.call('EXISTS', session) == 1 then
+  redis.call('HSET', session, 'exp', tostring(exp), 'ext', '1')
+  redis.call('PEXPIREAT', session, exp + 60000)
+end
 return describe(rid, load(rid))
