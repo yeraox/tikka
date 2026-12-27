@@ -1,0 +1,58 @@
+/*
+ * Telón palette and scales from DESIGN.md. Each colour is light-dark(light, dark): the system decides
+ * unless the person picks a theme (data-theme on <html>). Dark keeps the burgundy hue in the ground.
+ */
+:root { color-scheme: light dark; }
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+:root {
+  --ground: light-dark(#f6f3f2, #140d10);
+  --surface: light-dark(#ffffff, #1e1418);
+  --surface-sunk: light-dark(#efe9ea, #180f13);
+  --hairline: light-dark(#ddd3d6, #3a2830);
+  --ink: light-dark(#1a1215, #f4edef);
+  --ink-2: light-dark(#5e4f55, #b9a9af);
+  --action: light-dark(#7a1631, #e26a87);
+  --action-hover: light-dark(#64102a, #ec8aa2);
+  --on-action: light-dark(#ffffff, #1a0e12);
+  --action-tint: light-dark(#f4e6ea, #3a1a25);
+  --topbar: light-dark(#7a1631, #3a1020);
+  --on-topbar: light-dark(#ffffff, #f4edef);
+  --brass: light-dark(#b8892b, #d9b04e);
+  --brass-ink: #1a1215;
+  --brass-tint: light-dark(#f7eedb, #2f2410);
+  --brass-text: light-dark(#7a5a14, #e6c477);
+  --teal: light-dark(#2e6f73, #5bb5b8);
+  --teal-tint: light-dark(#e3f0f0, #15292a);
+  --indigo: light-dark(#4a4e9c, #9ea3f0);
+  --indigo-tint: light-dark(#e9eaf6, #1f2038);
+  --selected: light-dark(#7a1631, #f08fa8);
+  --taken: light-dark(#4a3d42, #8c7a81);
+  --error: light-dark(#c2410c, #ff8f66);
+  --error-tint: light-dark(#fdece4, #35180f);
+  --focus: light-dark(#7a1631, #f08fa8);
+  --scrim: light-dark(rgb(26 18 21 / 0.45), rgb(0 0 0 / 0.6));
+  --float-shadow: 0 8px 24px light-dark(rgb(26 18 21 / 0.14), rgb(0 0 0 / 0.5)),
+    0 2px 6px light-dark(rgb(26 18 21 / 0.08), rgb(0 0 0 / 0.35));
+
+  --font-display: 'Gloock', Georgia, serif;
+  --font-body: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-pill: 999px;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --topbar-h: 56px;
+  --bottom-nav-h: calc(64px + env(safe-area-inset-bottom));
+}
