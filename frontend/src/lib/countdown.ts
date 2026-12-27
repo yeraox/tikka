@@ -1,0 +1,44 @@
+export const WARNING_SECONDS = 120
+
+export interface Countdown {
+  /** Whole seconds left, never negative. */
+  seconds: number
+  /** "07:42" */
+  label: string
+  /** Share of the window still left, from 1 to 0, drawn as the length of the fader. */
+  fraction: number
+  /** Two minutes or less left. */
+  warning: boolean
+  done: boolean
+}
+
+const pad = (n: number) => String(n).padStart(2, '0')
+
+export function countdown(expiresAt: string, now: number, windowSeconds: number): Countdown {
+  const seconds = Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 1000))
+  return {
+    seconds,
+    label: `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`,
+    fraction: Math.min(1, seconds / windowSeconds),
+    warning: seconds > 0 && seconds <= WARNING_SECONDS,
+    done: seconds === 0,
+  }
+}
+
+export interface OpensIn {
+  hours: string
+  minutes: string
+  seconds: string
+  open: boolean
+}
+
+/** Time until the sale opens, split for the number plates of the event page. */
+export function opensIn(saleOpensAt: string, now: number): OpensIn {
+  const total = Math.max(0, Math.ceil((Date.parse(saleOpensAt) - now) / 1000))
+  return {
+    hours: pad(Math.floor(total / 3600)),
+    minutes: pad(Math.floor((total % 3600) / 60)),
+    seconds: pad(total % 60),
+    open: total === 0,
+  }
+}
