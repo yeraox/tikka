@@ -1,0 +1,39 @@
+import type { Account, Role } from '../../api/types'
+import type { IconName } from '../../components/Icon'
+import type { MessageKey } from '../../i18n/messages'
+
+export const homeOf = (role: Role) => (role === 'ORGANIZER' ? '/organizador' : role === 'ADMIN' ? '/admin' : '/')
+
+export interface NavItem {
+  to: string
+  label: MessageKey
+  icon: IconName
+  end?: boolean
+}
+
+/** The destinations of each role, the same in the top bar and in the phone's bottom bar. */
+export function navOf(account: Account | null): NavItem[] {
+  switch (account?.role) {
+    case 'ORGANIZER':
+      return [
+        { to: '/organizador', label: 'nav.organizer', icon: 'grid', end: true },
+        { to: '/organizador/eventos/nuevo', label: 'nav.newEvent', icon: 'plus' },
+      ]
+    case 'ADMIN':
+      return [
+        { to: '/admin', label: 'nav.admin', icon: 'review', end: true },
+        { to: '/admin/organizadores', label: 'nav.organizers', icon: 'users' },
+      ]
+    case 'BUYER':
+      return [
+        { to: '/', label: 'nav.events', icon: 'grid', end: true },
+        { to: '/reservas', label: 'nav.reservations', icon: 'hourglass' },
+        { to: '/entradas', label: 'nav.tickets', icon: 'ticket' },
+      ]
+    default:
+      return [
+        { to: '/', label: 'nav.events', icon: 'grid', end: true },
+        { to: '/acceso', label: 'nav.signIn', icon: 'user' },
+      ]
+  }
+}
