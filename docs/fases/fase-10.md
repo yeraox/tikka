@@ -1,15 +1,23 @@
 # Fase 10 · Frontend
 
-**Estado:** en planificación. Pantallas definidas; dirección visual y paleta en discusión (borrador abajo). No hay código de pantallas todavía. `PRODUCT.md` escrito en la raíz.
+**Estado:** en revisión. Frontend y backend de `category` hechos con tests en verde; falta la revisión del usuario.
 
 ## Estado actual (para retomar)
 
-Planificación y dirección visual **cerradas**; no hay código de pantallas todavía. Referencias generadas con IA en `docs/references/` (`logo/`, `mobile/`): son inspiración, no especificación (la IA añadió elementos no pedidos, p. ej. barra de pestañas). Siguiente:
+Hecho:
 
-1. Escribir `DESIGN.md` con la skill `impeccable` (lee `PRODUCT.md`, este documento y `fase-10-personalidad.html`).
-2. Cambio de backend `category` en `event` (casos de prueba en español, aprobados antes del código).
-3. Base del frontend: tokens Telón claro/oscuro, fuentes locales, cliente de API, ES/EN.
-4. Pantallas del comprador, móvil primero; después organizador y administrador.
+- `DESIGN.md` (tokens Telón claro/oscuro con `light-dark()`, tipografía, componentes).
+- Frontend en `frontend/src/`: `app/` (providers de idioma, tema, sesión y avisos; rutas), `api/` (cliente con CSRF y `ProblemDetail`, tipos y endpoints), `hooks/`, `components/`, `features/` y `pages/` (todas las pantallas del comprador, organizador y administrador), `styles/`.
+- Tests: 66 en verde (`npm test`): funciones puras, cliente de API y pantallas con Testing Library y MSW (casos 6 a 17 aprobados). `npm run lint` sin errores (19 avisos de React Fast Refresh y uno de `setState` en efecto en `useQuery`) y `npm run build` correcto.
+- Backend `category` (casos 1 a 5): migración `V7__event_category.sql` (por defecto `OTHER`), campo en el catálogo público y en la vista del organizador, `INVALID_CATEGORY` (400) y bloqueo con la venta abierta (`SALE_OPEN_LOCKED`). Los eventos de demo traen categoría. `./mvnw verify`: 723 tests en verde.
+- Verificación visual a 390 px y 1280 px, claro y oscuro, con la API simulada. El detector de impeccable no encuentra problemas.
+
+Pendiente:
+
+1. Huecos de la API que el frontend cubre de forma provisional:
+   - El catálogo no trae recinto, precio mínimo ni disponibilidad: se componen con N+1 llamadas (`features/catalog/catalogCards.ts`).
+   - El detalle público del evento no trae `purchaseLimit`: se usa 4, el valor por defecto de la base de datos.
+2. Revisión del usuario y pasadas de `critique`, `audit`, `polish` y `unslop-ui`.
 
 Antes de tocar tests, invocar la skill `tdd`.
 
@@ -168,3 +176,30 @@ Cambios respecto al borrador anterior: se descarta el solapamiento de filtros de
 ### Prompts para generar imágenes
 
 Todos (logo, cada pantalla, desplegables, diálogos, avisos y errores, en claro y oscuro) están en [fase-10-prompts.md](fase-10-prompts.md).
+
+## Git recomendado
+
+Sustituida por la lista de [fase-11.md](fase-11.md#git-recomendado): las dos fases se confirman juntas.
+
+```bash
+git add DESIGN.md
+git commit -m "docs(phase-10): add the design system"
+
+git add frontend/package.json frontend/package-lock.json frontend/vite.config.ts frontend/src/vite-env.d.ts frontend/src/test
+git commit -m "test(frontend): set up Vitest, Testing Library and MSW"
+
+git add frontend/src/lib frontend/src/i18n frontend/src/api frontend/src/assets
+git commit -m "feat(frontend): add formatting, countdown, translations and the API client"
+
+git add frontend/src/app frontend/src/hooks frontend/src/components frontend/src/styles frontend/src/main.tsx frontend/src/App.tsx
+git commit -m "feat(frontend): add providers, routes, shell and the Telón styles"
+
+git add frontend/src/features frontend/src/pages
+git commit -m "feat(frontend): add buyer, organizer and admin screens"
+
+git add backend/src/main backend/src/test
+git commit -m "feat(catalog): add an event category chosen by the organizer"
+
+git add docs/fases/fase-10.md docs/fases/README.md
+git commit -m "docs(phase-10): record frontend progress"
+```

@@ -18,13 +18,14 @@ Control general del proyecto. Lee la descripción de cada fase antes de empezarl
 - [x] [7. Tiempo real y recomendaciones](#7-tiempo-real-y-recomendaciones)
 - [x] [8. Organizador y administrador](#8-organizador-y-administrador)
 - [x] [9. Prueba de carga](#9-prueba-de-carga)
-- [ ] [10. Frontend](#10-frontend)
-- [ ] [11. Cierre de la v1](#11-cierre-de-la-v1)
+- [ ] [10. Frontend](#10-frontend) · en revisión
+- [ ] [11. Revisión de la v1](#11-revisión-de-la-v1) · en revisión
+- [ ] [12. Cierre de la v1](#12-cierre-de-la-v1)
 
 **Después de la v1**
 
-- [ ] [12. v1.1: cola](#12-v11-cola)
-- [ ] [13. v1.x: mejoras](#13-v1x-mejoras)
+- [ ] [13. v1.1: cola](#13-v11-cola)
+- [ ] [14. v1.x: mejoras](#14-v1x-mejoras)
 
 ---
 
@@ -167,7 +168,13 @@ Un proyecto vacío que ya compila, arranca y se prueba solo: backend, frontend, 
 
 **Terminada cuando** se puede comprar una entrada de principio a fin desde un móvil, y también solo con teclado.
 
-## 11. Cierre de la v1
+## 11. Revisión de la v1
+
+**Qué es.** Repaso de todo lo visto en la app: fallos, permisos por rol, navegación y personalidad de las pantallas.
+
+**Resultado:** [fase-11.md](fase-11.md)
+
+## 12. Cierre de la v1
 
 **Qué es.** Dejarlo listo para que lo vea un reclutador en dos minutos.
 
@@ -179,7 +186,7 @@ Un proyecto vacío que ya compila, arranca y se prueba solo: backend, frontend, 
 
 **Terminada cuando** alguien que no conoce el proyecto puede clonarlo y arrancarlo siguiendo el README.
 
-## 12. v1.1: cola
+## 13. v1.1: cola
 
 **Qué es.** La sala de espera para las aperturas de venta con mucha gente.
 
@@ -190,7 +197,7 @@ Un proyecto vacío que ya compila, arranca y se prueba solo: backend, frontend, 
 
 **Terminada cuando** una prueba de carga muestra que un pico de gente no llega de golpe a las reservas y que se respeta el orden.
 
-## 13. v1.x: mejoras
+## 14. v1.x: mejoras
 
 Independientes entre sí, en el orden que apetezca:
 
