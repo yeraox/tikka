@@ -179,7 +179,7 @@ Todos (logo, cada pantalla, desplegables, diálogos, avisos y errores, en claro 
 
 ## Git recomendado
 
-Sustituida por la lista de [fase-11.md](fase-11.md#git-recomendado): las dos fases se confirman juntas.
+Hecho. Estos commits incluyen también el código de la [fase 11](fase-11.md), que estaba sin confirmar en las mismas carpetas.
 
 ```bash
 git add DESIGN.md
