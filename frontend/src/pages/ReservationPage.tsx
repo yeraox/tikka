@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { booking, orders } from '../api/endpoints'
@@ -29,6 +29,13 @@ export default function ReservationPage() {
   const [confirming, setConfirming] = useState(false)
   const declined = (location.state as { declined?: boolean } | null)?.declined === true
   useDocumentTitle(t('res.title'))
+  // While the bank answers the reservation has no deadline: ask again until it can be paid, or is gone.
+  const paying = query.data?.reservation.status === 'PAYING'
+  useEffect(() => {
+    if (!paying || query.status === 'loading') return
+    const id = setTimeout(query.reload, 1000)
+    return () => clearTimeout(id)
+  }, [paying, query.status, query.reload])
 
   if (query.status === 'error') {
     return query.error.status === 404
@@ -38,6 +45,15 @@ export default function ReservationPage() {
   if (!query.data) return <Loading />
 
   const { reservation, event, zone, seats, total } = query.data
+  if (paying) {
+    return (
+      <section className="page page--center" aria-busy="true">
+        <span className="ring" aria-hidden="true" />
+        <h1 className="h2" role="status">{t('order.processing')}</h1>
+        <p className="muted">{t('order.safe')}</p>
+      </section>
+    )
+  }
   const window = reservationWindow(reservation)
   const left = countdown(reservation.expiresAt, now, window)
   const { rows, numbers } = seatRange(seats)

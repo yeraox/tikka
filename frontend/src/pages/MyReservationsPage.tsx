@@ -18,7 +18,8 @@ function ReservationCard({ summary, now }: { summary: ReservationSummary; now: n
   const titleId = useId()
   const { reservation, event, zone, seats } = summary
   const window = reservationWindow(reservation)
-  const left = countdown(reservation.expiresAt, now, window)
+  // While it is being paid its clock is stopped: there is no deadline to show.
+  const left = reservation.status === 'PAYING' ? null : countdown(reservation.expiresAt, now, window)
   const { rows, numbers } = seatRange(seats)
   return (
     <article className="card reservation-card" aria-labelledby={titleId}>
@@ -28,12 +29,14 @@ function ReservationCard({ summary, now }: { summary: ReservationSummary; now: n
         <Icon name="seat" size={18} />
         {seats.length ? t('res.seats', { zone: zone.name, row: rows, seats: numbers }) : t('res.places', { zone: zone.name, count: reservation.quantity })}
       </p>
-      <div className="reservation-card__timer">
-        <Fader left={left} windowSeconds={window} />
-        <span className="figure">{left.label}</span>
-      </div>
-      {left.warning && <p className="timer__warning"><Icon name="warning" size={16} />{t('myres.soon')}</p>}
-      <ButtonLink to={`/reservas/${reservation.id}`} size="sm">{t('myres.continue')}</ButtonLink>
+      {left ? (
+        <div className="reservation-card__timer">
+          <Fader left={left} windowSeconds={window} />
+          <span className="figure">{left.label}</span>
+        </div>
+      ) : <p className="muted">{t('order.processing')}</p>}
+      {left?.warning && <p className="timer__warning"><Icon name="warning" size={16} />{t('myres.soon')}</p>}
+      <ButtonLink to={`/reservas/${reservation.id}`} size="sm">{left ? t('myres.continue') : t('myres.see')}</ButtonLink>
     </article>
   )
 }
@@ -54,7 +57,7 @@ export default function MyReservationsPage() {
   const { t, error } = useI18n()
   useDocumentTitle(t('myres.title'))
   const query = useMyReservations()
-  const active = query.data?.filter((r) => r.status === 'HELD') ?? []
+  const active = query.data?.filter((r) => r.status === 'PAYING' || r.status === 'HELD') ?? []
 
   return (
     <section className="page page--narrow">

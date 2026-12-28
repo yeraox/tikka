@@ -27,6 +27,7 @@ function SaleState({ card, now }: { card: Card; now: number }) {
     return <Tag tone="brass" icon="clock">{label}</Tag>
   }
   if (card.saleState === 'SOLD_OUT') return <Tag tone="muted" icon="ban">{t('catalog.soldOut')}</Tag>
+  if (card.saleState === 'CLOSED' || Date.parse(card.saleClosesAt) <= now) return <Tag tone="muted" icon="ban">{t('event.closed')}</Tag>
   return <Tag tone="teal" icon="ticket">{t('catalog.onSale')}</Tag>
 }
 
@@ -34,10 +35,10 @@ function EventCard({ card, now }: { card: Card; now: number }) {
   const { t, lang, price } = useI18n()
   const wide = useMediaQuery('(min-width: 900px)')
   const { day, month } = dateBlock(card.startsAt, lang)
-  const soldOut = card.saleState === 'SOLD_OUT'
+  const over = card.saleState === 'SOLD_OUT' || card.saleState === 'CLOSED'
   return (
     <li>
-      <TicketShape as={Link} to={`/eventos/${card.id}`} orientation="horizontal" at={wide ? 240 : 168} muted={soldOut} className="event-card">
+      <TicketShape as={Link} to={`/eventos/${card.id}`} orientation="horizontal" at={wide ? 240 : 168} muted={over} className="event-card">
         <span className="event-card__cover">
           <img src={coverFor(card.category)} alt="" width={1600} height={900} loading="lazy" />
           <span className="event-card__date" aria-hidden="true">

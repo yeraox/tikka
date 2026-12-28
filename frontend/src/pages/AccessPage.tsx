@@ -1,5 +1,5 @@
 import { useActionState, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import type { Account } from '../api/types'
 import { useAuth } from '../app/AuthProvider'
@@ -24,7 +24,7 @@ function homeFor(account: Account): string {
 
 export default function AccessPage() {
   const { t, error: errorText } = useI18n()
-  const { signIn, register } = useAuth()
+  const { account: signedIn, signIn, register } = useAuth()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [mode, setMode] = useState<'signIn' | 'register'>('signIn')
@@ -37,12 +37,14 @@ export default function AccessPage() {
     try {
       if (mode === 'register') await register(email.trim(), password)
       const account = await signIn(email.trim(), password)
-      navigate(safeBack(params.get('volver')) ?? homeFor(account), { replace: true })
+      navigate(safeBack(params.get('volver')) ?? homeFor(account), { replace: true, state: { entering: true } })
       return null
     } catch (e) {
       return e instanceof ApiError ? errorText(e.code) : errorText(undefined)
     }
   }, null)
+
+  if (signedIn) return <Navigate to={safeBack(params.get('volver')) ?? homeFor(signedIn)} replace state={{ entering: true }} />
 
   return (
     <section className="page page--narrow">

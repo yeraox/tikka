@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { booking } from '../../api/endpoints'
 import type { Checkout } from '../../api/types'
 import { useI18n } from '../../app/I18nProvider'
 import { useNotices } from '../../app/NoticesProvider'
+import { Button } from '../../components/Button'
 import { Fader } from '../../components/Fader'
 import { Icon } from '../../components/Icon'
 import { useNow } from '../../hooks/useNow'
@@ -17,11 +18,20 @@ const windowOf = (checkout: Checkout) => (checkout.extended ? 900 : 600)
  * the purchase, not when they reserve. Shows what is left; at zero it says so and goes back to the event.
  */
 export function PurchaseSession({ eventId }: { eventId: string }) {
-  const { t } = useI18n()
+  const { t, error: errorText } = useI18n()
   const { notify } = useNotices()
   const navigate = useNavigate()
   const now = useNow()
-  const session = useQuery(() => booking.checkout(eventId), [eventId])
+  const { state, pathname, search } = useLocation()
+  const entering = (state as { entering?: boolean } | null)?.entering === true
+  const session = useQuery(async () => {
+    if (entering) {
+      // Coming from Buy: what was left half-way ends first (unless seats are held), so there are 10 full minutes.
+      await booking.leave(eventId).catch(() => undefined)
+      navigate(pathname + search, { replace: true, state: null })
+    }
+    return booking.checkout(eventId)
+  }, [eventId])
   const expiredOnce = useRef(false)
   const left = session.data ? countdown(session.data.expiresAt, now, windowOf(session.data)) : null
 
@@ -32,6 +42,21 @@ export function PurchaseSession({ eventId }: { eventId: string }) {
     navigate(`/eventos/${eventId}`, { replace: true })
   }, [left?.done, eventId, navigate, notify, t])
 
+  const refused = session.error && (session.error.code === 'SALE_CLOSED' || session.error.code === 'SALE_NOT_OPEN') ? session.error.code : null
+  useEffect(() => {
+    if (!refused) return
+    notify({ tone: 'warning', title: errorText(refused) })
+    navigate(`/eventos/${eventId}`, { replace: true })
+  }, [refused, eventId, navigate, notify, errorText])
+
+  if (session.status === 'error' && !refused) {
+    return (
+      <p className="banner banner--offline" role="alert">
+        <Icon name="alert" size={18} />{errorText(session.error.code)}
+        <Button variant="quiet" size="sm" onClick={session.reload}>{t('retry')}</Button>
+      </p>
+    )
+  }
   if (!session.data || !left) return null
   return (
     <div className={`session ${left.warning ? 'session--warning' : ''}`}>

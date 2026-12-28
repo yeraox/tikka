@@ -13,4 +13,10 @@ describe('errorMessage', () => {
   it('falls back to a generic message for a code it does not know', () => {
     expect(errorMessage('SOMETHING_NEW', 'es')).toBe('Algo ha fallado. Inténtalo otra vez.')
   })
+
+  it.each(['TOO_MANY_ACTIVE_RESERVATIONS', 'ALREADY_RESERVED_IN_EVENT', 'ZONE_FULL', 'CHECKOUT_EXPIRED', 'SALE_CLOSED'])(
+    'says what happened with every reason the API gives not to reserve: %s', (code) => {
+      expect(errorMessage(code, 'es')).not.toBe('Algo ha fallado. Inténtalo otra vez.')
+      expect(errorMessage(code, 'en')).not.toBe('Something went wrong. Try again.')
+    })
 })

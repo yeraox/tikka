@@ -1,3 +1,5 @@
+import { learnServerTime } from '../lib/serverClock'
+
 /** An API failure. `code` comes from the ProblemDetail; NETWORK and GENERIC are the client's own. */
 export class ApiError extends Error {
   readonly status: number
@@ -52,6 +54,7 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     throw new ApiError(0, 'NETWORK')
   }
+  learnServerTime(response.headers.get('Date'))
   if (response.status === 204) return undefined as T
   const text = await response.text()
   const data: unknown = text ? JSON.parse(text) : undefined

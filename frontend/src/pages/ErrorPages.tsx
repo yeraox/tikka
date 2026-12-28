@@ -1,7 +1,9 @@
 import { useNavigate } from 'react-router'
+import { useAuth } from '../app/AuthProvider'
 import { useI18n } from '../app/I18nProvider'
 import { Button, ButtonLink } from '../components/Button'
 import { Icon } from '../components/Icon'
+import { homeOf } from '../features/auth/homes'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 function RaisedSeat() {
@@ -38,13 +40,14 @@ export function NotFoundPage() {
 
 export function ForbiddenPage() {
   const { t } = useI18n()
+  const { account } = useAuth()
   useDocumentTitle(t('error.forbidden'))
   return (
     <section className="page page--center">
       <Icon name="lock" size={40} className="state__icon" />
       <h1 className="h2">{t('error.forbidden')}</h1>
       <p className="muted">{t('error.forbiddenText')}</p>
-      <ButtonLink to="/">{t('error.toCatalog')}</ButtonLink>
+      <ButtonLink to={account ? homeOf(account.role) : '/'}>{t('error.toHome')}</ButtonLink>
     </section>
   )
 }

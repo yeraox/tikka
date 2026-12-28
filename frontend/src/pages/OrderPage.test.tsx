@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { anEvent, buyer, session } from '../test/fixtures'
+import { anEvent, buyer, problem, session } from '../test/fixtures'
 import { renderApp } from '../test/render'
 import { server } from '../test/server'
 
@@ -43,6 +43,7 @@ describe('Payment in progress (case 13)', () => {
     session(buyer)
     anEvent()
     orderAnswers({ status: 'FAILED', attempt: 2 })
+    server.use(http.get('*/api/reservations/r-1', () => problem(404, 'RESERVATION_NOT_FOUND')))
 
     renderApp('/pedidos/o-1')
 

@@ -30,6 +30,7 @@ export const catalog = {
 
 export const booking = {
   checkout: (eventId: number | string) => api.post<Checkout>(`/api/events/${eventId}/checkout`),
+  leave: (eventId: number | string) => api.delete(`/api/events/${eventId}/checkout`),
   purchase: (eventId: number | string, signal?: AbortSignal) => api.get<Purchase>(`/api/me/events/${eventId}/purchase`, signal),
   reserve: (eventId: number | string, request: ReservationRequest) => api.post<Reservation>(`/api/events/${eventId}/reservations`, request),
   mine: (signal?: AbortSignal) => api.get<Reservation[]>('/api/reservations', signal),
@@ -50,6 +51,8 @@ export const organizer = {
   event: (id: number | string, signal?: AbortSignal) => api.get<ManagedEvent>(`/api/organizer/events/${id}`, signal),
   create: (body: EventRequest) => api.post<ManagedEvent>('/api/organizer/events', body),
   update: (id: number, body: EventRequest) => api.put<ManagedEvent>(`/api/organizer/events/${id}`, body),
+  reopen: (id: number, saleOpensAt: string, saleClosesAt: string) =>
+    api.post<ManagedEvent>(`/api/organizer/events/${id}/reopen`, { saleOpensAt, saleClosesAt }),
   submit: (id: number) => api.post<ManagedEvent>(`/api/organizer/events/${id}/submit`),
 }
 

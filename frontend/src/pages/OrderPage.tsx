@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Navigate, useParams } from 'react-router'
-import { orders } from '../api/endpoints'
+import { ApiError } from '../api/client'
+import { booking, orders } from '../api/endpoints'
 import { useI18n } from '../app/I18nProvider'
 import { ButtonLink } from '../components/Button'
 import { Icon } from '../components/Icon'
@@ -20,15 +21,27 @@ export default function OrderPage() {
 
   // The gateway answers by webhook: ask again until the order leaves PENDING.
   useEffect(() => {
-    if (!pending) return
+    if (!pending || query.status === 'loading') return
     const id = setTimeout(query.reload, POLL_MS)
     return () => clearTimeout(id)
-  }, [pending, order, query.reload])
+  }, [pending, query.status, query.reload])
+
+  // A declined payment may leave the reservation alive for one more try: the reservation itself knows.
+  const failed = order?.status === 'FAILED'
+  const held = useQuery(async (signal) => {
+    if (!order || !failed) return null
+    return booking.one(order.reservationId, signal).then(() => true, (e: unknown) => {
+      if (e instanceof ApiError && e.status === 404) return false
+      throw e
+    })
+  }, [order?.reservationId, failed])
 
   if (query.status === 'error' && !order) return <ErrorState message={errorText(query.error.code)} onRetry={query.reload} />
   if (!order) return <Loading />
 
-  if (order.status === 'FAILED' && order.attempt === 1) {
+  if (failed && held.status === 'error') return <ErrorState message={errorText(held.error.code)} onRetry={held.reload} />
+  if (failed && typeof held.data !== 'boolean') return <Loading />
+  if (failed && held.data) {
     return <Navigate to={`/reservas/${order.reservationId}`} replace state={{ declined: true }} />
   }
 

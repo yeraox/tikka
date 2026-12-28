@@ -14,6 +14,7 @@ export interface EventSummary {
   name: string
   startsAt: string
   saleOpensAt: string
+  saleClosesAt: string
   /** Added in phase 10; older backends omit it (treated as OTHER). */
   category?: Category
 }
@@ -25,8 +26,8 @@ export interface Zone {
   price: number | string
 }
 
-export type VenueType = 'STADIUM' | 'ARENA' | 'THEATRE' | 'CLUB'
-export const VENUE_TYPES: VenueType[] = ['STADIUM', 'ARENA', 'THEATRE', 'CLUB']
+export type VenueType = 'STADIUM' | 'ARENA' | 'ROUND_ARENA' | 'THEATRE' | 'CLUB' | 'FESTIVAL'
+export const VENUE_TYPES: VenueType[] = ['STADIUM', 'ARENA', 'ROUND_ARENA', 'THEATRE', 'CLUB', 'FESTIVAL']
 
 export interface VenueRef {
   id: number
@@ -42,7 +43,7 @@ export interface EventDetail extends EventSummary {
 
 export const DEFAULT_PURCHASE_LIMIT = 4
 
-export type SaleState = 'ON_SALE' | 'NOT_YET' | 'SOLD_OUT'
+export type SaleState = 'ON_SALE' | 'NOT_YET' | 'SOLD_OUT' | 'CLOSED'
 
 /** One card of the catalogue: GET /api/events. */
 export interface EventCard extends EventSummary {
@@ -162,8 +163,11 @@ export interface ManagedEvent {
   status: EventStatus
   startsAt: string
   saleOpensAt: string
+  saleClosesAt: string
   purchaseLimit: number
   rejectionReason: string | null
+  /** Paid tickets, places on sale and what they brought in. */
+  sales: { sold: number; capacity: number; revenue: string }
   category?: Category
   zones: ManagedZone[]
 }
@@ -179,6 +183,7 @@ export interface EventRequest {
   name: string
   startsAt: string
   saleOpensAt: string
+  saleClosesAt: string
   purchaseLimit: number
   category: Category
   zones: { zoneId: number; price: string; capacity: number | null }[]
@@ -191,10 +196,11 @@ export interface ReviewSummary {
   venueName: string
   startsAt: string
   saleOpensAt: string
+  saleClosesAt: string
   status: EventStatus
 }
 
-export interface ReviewDetail extends Omit<ManagedEvent, 'category'> {
+export interface ReviewDetail extends Omit<ManagedEvent, 'category' | 'sales'> {
   organizerEmail: string
 }
 

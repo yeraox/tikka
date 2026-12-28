@@ -89,7 +89,7 @@ describe('Seat map and recommendations (case 11)', () => {
     const { user } = renderApp('/eventos/1/plazas?cantidad=1')
     await user.click(await screen.findByRole('button', { name: /^Platea,.*libres/ }))
     await user.click(await screen.findByRole('button', { name: 'Platea, fila F, asiento 12, libre' }))
-    await user.click(screen.getByRole('button', { name: 'Reservar 1 asientos' }))
+    await user.click(screen.getByRole('button', { name: 'Reservar 1 asiento' }))
 
     expect(await screen.findByText('Alguien ha sido más rápido con algún asiento. Hemos actualizado el mapa.')).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Platea, fila F, asiento 12, ocupado' })).toBeDisabled()

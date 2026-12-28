@@ -15,7 +15,8 @@ export interface Countdown {
 const pad = (n: number) => String(n).padStart(2, '0')
 
 export function countdown(expiresAt: string, now: number, windowSeconds: number): Countdown {
-  const seconds = Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 1000))
+  // Never above the window: a second of difference between clocks would show 10:01.
+  const seconds = Math.min(windowSeconds, Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 1000)))
   return {
     seconds,
     label: `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`,
@@ -26,6 +27,8 @@ export function countdown(expiresAt: string, now: number, windowSeconds: number)
 }
 
 export interface OpensIn {
+  /** Whole days, absent under one day: then the hours are enough. */
+  days?: string
   hours: string
   minutes: string
   seconds: string
@@ -36,7 +39,8 @@ export interface OpensIn {
 export function opensIn(saleOpensAt: string, now: number): OpensIn {
   const total = Math.max(0, Math.ceil((Date.parse(saleOpensAt) - now) / 1000))
   return {
-    hours: pad(Math.floor(total / 3600)),
+    days: total >= 86_400 ? String(Math.floor(total / 86_400)) : undefined,
+    hours: pad(Math.floor((total % 86_400) / 3600)),
     minutes: pad(Math.floor((total % 3600) / 60)),
     seconds: pad(total % 60),
     open: total === 0,

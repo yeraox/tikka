@@ -1,9 +1,9 @@
 import type { VenueType } from '../api/types'
 
 /**
- * Plan templates of the venues. The venues are predefined, so the shape of each section lives here and not in
- * the database (docs/fases/fase-10.md, "Plano del recinto"). Sections are matched to zones by name; a venue
- * whose zones do not match its template gets a generic plan.
+ * Plan templates of the venues, seen from above. The venues are predefined, so the shape of each section lives
+ * here and not in the database (docs/fases/fase-10.md, "Plano del recinto"). Sections are matched to zones by
+ * name; a venue whose zones do not match its template gets a generic plan.
  */
 
 export type Point = [number, number]
@@ -11,128 +11,221 @@ export type Point = [number, number]
 export interface Section {
   /** Zone name this section draws. */
   name: string
+  /** Number of the section ("101"), when it is one of many in a ring. */
+  code?: string
   points: Point[]
   label: Point
+  /** The part of the section to fill when that share of it (0 to 1) is free. */
+  level: (share: number) => Point[]
 }
 
 export interface Decor {
-  kind: 'stage' | 'pitch'
-  points: Point[]
-  label: Point
+  /** The stage, a football pitch, the round floor in the middle of an arena, or the bars of a festival. */
+  kind: 'stage' | 'pitch' | 'ring' | 'bars'
+  /** Left, top, width and height. */
+  box: [number, number, number, number]
+  /** Outline, when it is not the box itself. */
+  points?: Point[]
 }
 
 export interface Plan {
+  kind: VenueType | 'generic'
   width: number
   height: number
   sections: Section[]
   decor: Decor[]
 }
 
-const rect = (x1: number, y1: number, x2: number, y2: number): Point[] => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]]
+/** A ring around the centre: a superellipse of semi-axes a and b. n = 2 is an ellipse; the higher, the squarer. */
+interface Ring { cx: number; cy: number; a: number; b: number; n: number }
 
-/** A band of a ring between two radii, from angle a1 to a2 (degrees, 0 = right, 90 = down). */
-function arcBand(cx: number, cy: number, r1: number, r2: number, a1: number, a2: number, steps = 18): Point[] {
-  const at = (r: number, a: number): Point => [cx + r * Math.cos((a * Math.PI) / 180), cy + r * Math.sin((a * Math.PI) / 180)]
-  const outer: Point[] = []
-  const inner: Point[] = []
-  for (let i = 0; i <= steps; i++) {
-    const a = a1 + ((a2 - a1) * i) / steps
-    outer.push(at(r2, a))
-    inner.unshift(at(r1, a))
-  }
-  return [...outer, ...inner]
+const HALF_PI = Math.PI / 2
+
+function ringPoint({ cx, cy, a, b, n }: Ring, angle: number, depth: number): Point {
+  const c = Math.cos(angle)
+  const s = Math.sin(angle)
+  const r = (Math.abs(c / (a + depth)) ** n + Math.abs(s / (b + depth)) ** n) ** (-1 / n)
+  return [cx + r * c, cy + r * s]
 }
 
-function stadium(): Plan {
+function band(ring: Ring, from: number, to: number, inner: number, outer: number): Point[] {
+  const steps = Math.max(10, Math.ceil((to - from) * 16))
+  const angles = Array.from({ length: steps + 1 }, (_, i) => from + ((to - from) * i) / steps)
+  return [...angles.map((t) => ringPoint(ring, t, outer)), ...angles.toReversed().map((t) => ringPoint(ring, t, inner))]
+}
+
+function bandSection(ring: Ring, name: string, from: number, to: number, inner: number, outer: number, code?: string): Section {
   return {
-    width: 160,
-    height: 100,
-    decor: [{ kind: 'pitch', points: rect(46, 30, 114, 70), label: [80, 50] }],
+    name,
+    code,
+    points: band(ring, from, to, inner, outer),
+    label: ringPoint(ring, (from + to) / 2, (inner + outer) / 2),
+    level: (share) => band(ring, from, to, inner, inner + (outer - inner) * share),
+  }
+}
+
+/** A stand: `count` numbered sections of the same length along the ring, clockwise; the whole ring from the top by default. */
+function ringSections(ring: Ring, name: string, first: number, count: number, inner: number, outer: number,
+  from = -HALF_PI, to = 3 * HALF_PI): Section[] {
+  const steps = 1440
+  const lengths = [0]
+  let previous = ringPoint(ring, from, (inner + outer) / 2)
+  for (let i = 1; i <= steps; i++) {
+    const next = ringPoint(ring, from + ((to - from) * i) / steps, (inner + outer) / 2)
+    lengths.push(lengths[i - 1] + Math.hypot(next[0] - previous[0], next[1] - previous[1]))
+    previous = next
+  }
+  const total = lengths[steps]
+  const angleAt = (length: number) => from + ((to - from) * Math.max(0, lengths.findIndex((l) => l >= length))) / steps
+  const gap = 1.6
+  return Array.from({ length: count }, (_, i) => {
+    const code = String(first + i)
+    return bandSection(ring, `${name} ${code}`, angleAt((total * i) / count + gap), angleAt((total * (i + 1)) / count - gap), inner, outer, code)
+  })
+}
+
+/** A floor to stand on: a rectangle with its two bottom corners rounded, filled from the bottom up. */
+function floor(name: string, x1: number, y1: number, x2: number, y2: number, radius: number): Section {
+  const shape = (top: number): Point[] => {
+    const r = Math.min(radius, y2 - top)
+    const corner = (cx: number, from: number) => Array.from({ length: 7 }, (_, i): Point => {
+      const angle = from + (HALF_PI * i) / 6
+      return [cx + r * Math.cos(angle), y2 - r + r * Math.sin(angle)]
+    })
+    return [[x1, top], [x2, top], ...corner(x2 - r, 0), ...corner(x1 + r, HALF_PI)]
+  }
+  return { name, points: shape(y1), label: [(x1 + x2) / 2, (y1 + y2) / 2], level: (share) => shape(y2 - (y2 - y1) * share) }
+}
+
+function stadium(names: string[]): Plan {
+  const bowl: Ring = { cx: 195, cy: 212, a: 82, b: 116, n: 2.7 }
+  const onPitch = names.includes('Césped')
+  return {
+    kind: 'STADIUM', width: 390, height: 424,
+    decor: onPitch ? [] : [{ kind: 'pitch', box: [137, 122, 116, 180] }],
     sections: [
-      { name: 'Césped', points: rect(48, 32, 112, 68), label: [80, 50] },
-      { name: 'Tribuna Baja', points: [[45, 74], [115, 74], [126, 85], [34, 85]], label: [80, 79.5] },
-      { name: 'Tribuna Alta', points: [[33, 87], [127, 87], [137, 98], [23, 98]], label: [80, 92.5] },
-      { name: 'Preferencia Baja', points: [[34, 15], [126, 15], [115, 26], [45, 26]], label: [80, 20.5] },
-      { name: 'Preferencia Alta', points: [[23, 2], [137, 2], [127, 13], [33, 13]], label: [80, 7.5] },
-      { name: 'Fondo Norte', points: [[41, 29], [41, 71], [9, 84], [9, 16]], label: [24, 50] },
-      { name: 'Fondo Sur', points: [[119, 29], [151, 16], [151, 84], [119, 71]], label: [136, 50] },
+      ...(onPitch ? [floor('Césped', 138, 122, 252, 302, 14)] : []),
+      ...ringSections(bowl, 'Grada Baja', 101, 12, 0, 44),
+      ...ringSections(bowl, 'Grada Alta', 201, 16, 49, 94),
     ],
   }
 }
 
 function arena(): Plan {
+  const bowl: Ring = { cx: 195, cy: 190, a: 88, b: 126, n: 4 }
+  const [start, end] = [-0.27 * Math.PI, 1.27 * Math.PI]
   return {
-    width: 160,
-    height: 110,
-    decor: [{ kind: 'stage', points: rect(50, 4, 110, 14), label: [80, 9] }],
+    kind: 'ARENA', width: 390, height: 416,
+    decor: [{ kind: 'stage', box: [120, 46, 150, 34] }],
     sections: [
-      { name: 'Pista', points: rect(46, 20, 114, 78), label: [80, 49] },
-      { name: 'Lateral Oeste', points: [[4, 10], [40, 18], [40, 82], [4, 94]], label: [22, 52] },
-      { name: 'Lateral Este', points: [[120, 18], [156, 10], [156, 94], [120, 82]], label: [138, 52] },
-      { name: 'Fondo', points: [[44, 86], [116, 86], [136, 106], [24, 106]], label: [80, 96] },
+      floor('Pista', 119, 92, 271, 304, 36),
+      ...ringSections(bowl, 'Grada Baja', 101, 13, 0, 44, start, end),
+      ...ringSections(bowl, 'Grada Alta', 201, 17, 49, 94, start, end),
     ],
   }
 }
 
-function theatre(): Plan {
+function roundArena(): Plan {
+  const bowl: Ring = { cx: 195, cy: 195, a: 72, b: 72, n: 2 }
   return {
-    width: 140,
-    height: 116,
-    decor: [{ kind: 'stage', points: rect(35, 2, 105, 12), label: [70, 7] }],
+    kind: 'ROUND_ARENA', width: 390, height: 390,
+    decor: [{ kind: 'ring', box: [133, 133, 124, 124] }],
+    sections: [...ringSections(bowl, 'Grada Baja', 1, 12, 0, 50), ...ringSections(bowl, 'Grada Alta', 13, 18, 55, 108)],
+  }
+}
+
+function theatre(): Plan {
+  const fan: Ring = { cx: 195, cy: -60, a: 150, b: 150, n: 2 }
+  // Numbered from left to right as the audience sees the stage: against the clock.
+  const rows = (name: string, first: number, count: number, half: number, inner: number, outer: number) => {
+    const sections = ringSections(fan, name, first, count, inner, outer, HALF_PI - half, HALF_PI + half)
+    const names = sections.map(({ name: own, code }) => ({ name: own, code }))
+    return sections.map((section, i) => ({ ...section, ...names[count - 1 - i] }))
+  }
+  return {
+    kind: 'THEATRE', width: 390, height: 380,
+    decor: [{ kind: 'stage', box: [100, 22, 190, 36] }],
     sections: [
-      { name: 'Platea', points: arcBand(70, 4, 16, 52, 28, 152), label: [70, 38] },
-      { name: 'Anfiteatro', points: arcBand(70, 4, 56, 84, 28, 152), label: [70, 74] },
-      { name: 'Palcos', points: arcBand(70, 4, 88, 104, 40, 140), label: [70, 101] },
+      ...rows('Platea Delantera', 1, 3, 0.62, 0, 68), ...rows('Platea Trasera', 4, 5, 0.6, 74, 142),
+      ...rows('Anfiteatro', 9, 6, 0.51, 164, 212), ...rows('Galería', 15, 7, 0.445, 230, 276),
     ],
   }
 }
 
 function club(): Plan {
+  const room: Ring = { cx: 195, cy: 176, a: 112, b: 142, n: 4.5 }
   return {
-    width: 120,
-    height: 90,
-    decor: [{ kind: 'stage', points: rect(30, 4, 90, 14), label: [60, 9] }],
-    sections: [{ name: 'Pista', points: rect(14, 22, 106, 84), label: [60, 53] }],
+    kind: 'CLUB', width: 390, height: 388,
+    decor: [{ kind: 'stage', box: [110, 26, 170, 38] }],
+    sections: [
+      floor('Pista', 89, 78, 301, 308, 52),
+      ...ringSections(room, 'Balcón', 1, 11, 8, 54, -0.2 * Math.PI, 1.2 * Math.PI),
+    ],
+  }
+}
+
+function festival(): Plan {
+  const field: Ring = { cx: 195, cy: -10, a: 80, b: 80, n: 2 }
+  const degrees = (d: number) => HALF_PI + (d * Math.PI) / 180
+  const area = (name: string, from: number, to: number, inner: number, outer: number) =>
+    bandSection(field, name, degrees(from), degrees(to), inner, outer)
+  const bars = band(field, degrees(21.2), degrees(30.5), 85, 290)
+  return {
+    kind: 'FESTIVAL', width: 390, height: 370,
+    decor: [{ kind: 'stage', box: [100, 12, 190, 38] }, { kind: 'bars', box: [34, 160, 80, 180], points: bars }],
+    sections: [area('VIP', -36, 36, 8, 76), area('General', -12.5, 20, 85, 290), area('Familias', -30.5, -13.7, 85, 290)],
   }
 }
 
 /** Stacked blocks under a stage, for venues without a template. */
 function generic(names: string[]): Plan {
-  const rows = Math.max(1, names.length)
-  const height = 20 + rows * 22
+  const height = 84 + Math.max(1, names.length) * 66
   return {
-    width: 120,
-    height,
-    decor: [{ kind: 'stage', points: rect(30, 4, 90, 14), label: [60, 9] }],
+    kind: 'generic', width: 390, height,
+    decor: [{ kind: 'stage', box: [100, 20, 190, 38] }],
     sections: names.map((name, i) => {
-      const y = 20 + i * 22
-      const inset = Math.min(i * 4, 20)
-      return { name, points: rect(10 + inset, y, 110 - inset, y + 18), label: [60, y + 9] }
+      const inset = 30 + Math.min(i * 12, 60)
+      return floor(name, inset, 76 + i * 66, 390 - inset, 134 + i * 66, 10)
     }),
   }
 }
 
-const TEMPLATES: Record<VenueType, () => Plan> = { STADIUM: stadium, ARENA: arena, THEATRE: theatre, CLUB: club }
+const TEMPLATES: Record<VenueType, (names: string[]) => Plan> = {
+  STADIUM: stadium, ARENA: arena, ROUND_ARENA: roundArena, THEATRE: theatre, CLUB: club, FESTIVAL: festival,
+}
 
-/** Swaps the axes: the stadium goes upright on phones so its sections are big enough to tap. */
-function upright(plan: Plan): Plan {
+/** Swaps the axes: the stadium is upright on phones, so its sections are big enough to tap, and lies down on wide screens. */
+function lying(plan: Plan): Plan {
   const swap = ([x, y]: Point): Point => [y, x]
   return {
+    ...plan,
     width: plan.height,
     height: plan.width,
-    decor: plan.decor.map((d) => ({ ...d, points: d.points.map(swap), label: swap(d.label) })),
-    sections: plan.sections.map((s) => ({ ...s, points: s.points.map(swap), label: swap(s.label) })),
+    decor: plan.decor.map(({ kind, box: [x, y, w, h] }) => ({ kind, box: [y, x, h, w] })),
+    sections: plan.sections.map((s) => ({
+      ...s, points: s.points.map(swap), label: swap(s.label), level: (share) => s.level(share).map(swap),
+    })),
   }
 }
 
 export function planFor(type: VenueType | undefined, zoneNames: string[], narrow: boolean): Plan {
-  const template = type ? TEMPLATES[type]() : null
+  const template = type ? TEMPLATES[type](zoneNames) : null
   const fits = template && zoneNames.every((name) => template.sections.some((s) => s.name === name))
   const plan = fits ? template : generic(zoneNames)
-  return narrow && type === 'STADIUM' && fits ? upright(plan) : plan
+  return !narrow && plan.kind === 'STADIUM' ? lying(plan) : plan
 }
 
-/** CSS clip-path for a section, in percent of the plan box. */
-export function clipPath(plan: Plan, points: Point[]): string {
-  return `polygon(${points.map(([x, y]) => `${((x / plan.width) * 100).toFixed(2)}% ${((y / plan.height) * 100).toFixed(2)}%`).join(', ')})`
+/** Where the button of a section goes, in percent of the plan box, and the clip-path that gives it its shape. */
+export function hitArea(plan: Plan, points: Point[]) {
+  const xs = points.map(([x]) => x)
+  const ys = points.map(([, y]) => y)
+  const [x0, y0] = [Math.min(...xs), Math.min(...ys)]
+  const [w, h] = [Math.max(...xs) - x0, Math.max(...ys) - y0]
+  return {
+    left: (x0 / plan.width) * 100,
+    top: (y0 / plan.height) * 100,
+    width: (w / plan.width) * 100,
+    height: (h / plan.height) * 100,
+    clipPath: `polygon(${points.map(([x, y]) => `${(((x - x0) / w) * 100).toFixed(2)}% ${(((y - y0) / h) * 100).toFixed(2)}%`).join(', ')})`,
+  }
 }

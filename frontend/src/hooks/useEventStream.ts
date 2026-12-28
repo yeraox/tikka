@@ -7,7 +7,7 @@ export interface PlacesChange { zoneId: number; held: number; sold: number }
  * Live availability of an event (/api/events/:id/stream). `online` is false while the connection is
  * down, so the page can say the map is not live and block reserving with stale data.
  */
-export function useEventStream(eventId: string, handlers: { seats?: (c: SeatsChange) => void; places?: (c: PlacesChange) => void }) {
+export function useEventStream(eventId: string, handlers: { seats?: (c: SeatsChange) => void; places?: (c: PlacesChange) => void; reconnected?: () => void }) {
   const [online, setOnline] = useState(true)
   const latest = useRef(handlers)
   useEffect(() => {
@@ -17,11 +17,19 @@ export function useEventStream(eventId: string, handlers: { seats?: (c: SeatsCha
   useEffect(() => {
     if (typeof EventSource === 'undefined') return
     const source = new EventSource(`/api/events/${eventId}/stream`, { withCredentials: true })
-    source.addEventListener('ready', () => setOnline(true))
+    let lost = false
+    source.addEventListener('ready', () => {
+      setOnline(true)
+      if (lost) latest.current.reconnected?.()
+      lost = false
+    })
     source.addEventListener('seats', (m) => latest.current.seats?.(JSON.parse((m as MessageEvent<string>).data) as SeatsChange))
     source.addEventListener('places', (m) => latest.current.places?.(JSON.parse((m as MessageEvent<string>).data) as PlacesChange))
-    source.onerror = () => setOnline(false)
-    const goOffline = () => setOnline(false)
+    const goOffline = () => {
+      lost = true
+      setOnline(false)
+    }
+    source.onerror = goOffline
     window.addEventListener('offline', goOffline)
     return () => {
       source.close()

@@ -679,3 +679,18 @@ input[type='range'] { width: 100%; height: 44px; margin: 0; }
 .session > .fader { grid-column: 1 / -1; }
 .session--warning { border-color: var(--brass); background: var(--brass-tint); }
 .session--warning .session__time { color: var(--brass-text); }
+
+/* On phones each row of the table is a card: every fact stays visible, with its name. */
+@media (max-width: 640px) {
+  .table--cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table--cards tbody tr { display: grid; gap: var(--s1); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--hairline); }
+  .table--cards tbody tr:last-child { border-bottom: 0; }
+  .table--cards tbody :is(th, td) { display: flex; justify-content: space-between; gap: var(--s3); padding: 0; border: 0; }
+  .table--cards td::before { content: attr(data-label); color: var(--ink-2); }
+  .table--cards .table__detail td::before { content: none; }
+}
+
+.stand-editor { display: grid; gap: var(--s2); padding-block: var(--s3); border-top: 1px solid var(--hairline); }
+.stand-editor__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); font-weight: 700; }
+.stand-editor__head .input--short { min-height: 48px; padding: 0 var(--s3); background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-sm); }
+.stand-editor summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; }

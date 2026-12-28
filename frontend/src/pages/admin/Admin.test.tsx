@@ -5,10 +5,10 @@ import { adminAccount, at, session } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
 import { server } from '../../test/server'
 
-const summary = { id: 7, name: 'Noches de Cámara', organizerEmail: 'organizer@tikka.test', venueName: 'Teatro Alameda', startsAt: at(60 * 24 * 30), saleOpensAt: at(60 * 24 * 20), status: 'IN_REVIEW' }
+const summary = { id: 7, name: 'Noches de Cámara', organizerEmail: 'organizer@tikka.test', venueName: 'Teatro Alameda', startsAt: at(60 * 24 * 30), saleOpensAt: at(60 * 24 * 20), saleClosesAt: at(60 * 24 * 21), status: 'IN_REVIEW' }
 const detail = (id = 7, name = 'Noches de Cámara') => ({
   id, name, organizerEmail: 'organizer@tikka.test', venueId: 5, venueName: 'Teatro Alameda', status: 'IN_REVIEW',
-  startsAt: at(60 * 24 * 30), saleOpensAt: at(60 * 24 * 20), purchaseLimit: 4, rejectionReason: null,
+  startsAt: at(60 * 24 * 30), saleOpensAt: at(60 * 24 * 20), saleClosesAt: at(60 * 24 * 21), purchaseLimit: 4, rejectionReason: null,
   zones: [{ zoneId: 11, zoneName: 'Platea', type: 'SEATED', price: '58.00', capacity: null }],
 })
 

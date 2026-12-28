@@ -9,6 +9,7 @@ import { ErrorState, Loading } from '../components/StateMessage'
 import { TicketShape } from '../components/TicketShape'
 import { groupByEvent, groupByOrder, purchaseSummary } from '../features/tickets/ticketText'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { useNow } from '../hooks/useNow'
 import { useQuery } from '../hooks/useQuery'
 import { dateBlock } from '../lib/format'
 import type { Ticket } from '../api/types'
@@ -68,7 +69,7 @@ function Group({ name, when, tickets }: { name: string; when: string; tickets: T
   const id = useId()
   return (
     <section aria-labelledby={id} className="ticket-group">
-      <h2 id={id} className="ticket-group__title"><span>{name}</span> <span className="muted">{when}</span></h2>
+      <h3 id={id} className="ticket-group__title"><span>{name}</span> <span className="muted">{when}</span></h3>
       <ul className="purchase-list">
         {groupByOrder(tickets).map((order) => <Purchase key={order.orderId} tickets={order.tickets} />)}
       </ul>
@@ -76,10 +77,25 @@ function Group({ name, when, tickets }: { name: string; when: string; tickets: T
   )
 }
 
+function Section({ title, groups }: { title: string; groups: ReturnType<typeof groupByEvent> }) {
+  const { date } = useI18n()
+  const id = useId()
+  if (groups.length === 0) return null
+  return (
+    <section aria-labelledby={id} className="ticket-section">
+      <h2 id={id} className="ticket-section__title">{title}</h2>
+      {groups.map((group) => <Group key={group.eventId} name={group.eventName} when={date(group.startsAt)} tickets={group.tickets} />)}
+    </section>
+  )
+}
+
 export default function TicketsPage() {
-  const { t, date, error } = useI18n()
+  const { t, error } = useI18n()
+  const now = useNow(60_000)
   useDocumentTitle(t('tickets.title'))
   const query = useQuery(orders.tickets, [])
+  const groups = groupByEvent(query.data ?? [])
+  const isPast = (group: (typeof groups)[number]) => Date.parse(group.startsAt) <= now
 
   return (
     <section className="page page--wide">
@@ -87,9 +103,8 @@ export default function TicketsPage() {
       {query.status === 'error' && <ErrorState message={error(query.error.code)} onRetry={query.reload} />}
       {!query.data && query.status === 'loading' && <Loading />}
       {query.data?.length === 0 && <EmptyTickets />}
-      {query.data && query.data.length > 0 && groupByEvent(query.data).map((group) => (
-        <Group key={group.eventId} name={group.eventName} when={date(group.startsAt)} tickets={group.tickets} />
-      ))}
+      <Section title={t('tickets.upcoming')} groups={groups.filter((g) => !isPast(g))} />
+      <Section title={t('tickets.past')} groups={groups.filter(isPast).reverse()} />
     </section>
   )
 }

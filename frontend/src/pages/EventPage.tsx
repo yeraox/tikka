@@ -13,7 +13,7 @@ import { useNow } from '../hooks/useNow'
 import { useQuery } from '../hooks/useQuery'
 import { opensIn } from '../lib/countdown'
 import { coverFor } from '../lib/covers'
-import { availabilityLevel, zoneTone } from '../lib/zones'
+import { availabilityLevel, priceBands, toneOf, zoneGroups } from '../lib/zones'
 import { NotFoundPage } from './ErrorPages'
 
 async function loadEvent(id: string, buyer: boolean, signal: AbortSignal) {
@@ -27,28 +27,36 @@ async function loadEvent(id: string, buyer: boolean, signal: AbortSignal) {
   return { event, availability, purchase }
 }
 
-function ZoneRows({ event, availability, open }: { event: EventDetail; availability: Availability[]; open: boolean }) {
+type Sale = 'notYet' | 'open' | 'closed'
+
+function ZoneRows({ event, availability, sale }: { event: EventDetail; availability: Availability[]; sale: Sale }) {
   const { t, price } = useI18n()
+  const bands = priceBands(event.zones)
   return (
     <ul className="zone-list" aria-label={t('event.zones')}>
-      {event.zones.map((zone, index) => {
-        const level = availabilityLevel(availability[index].available, availability[index].capacity)
-        const state = !open
+      {zoneGroups(event.zones, availability).map((group) => {
+        const level = availabilityLevel(group.available, group.capacity)
+        const state = sale === 'notYet'
           ? <span className="zone-row__state zone-row__state--muted"><Icon name="clock" size={16} />{t('event.notYet')}</span>
-          : level === 'soldOut'
-            ? <span className="zone-row__state zone-row__state--muted"><Icon name="ban" size={16} />{t('event.soldOutZone')}</span>
-            : level === 'few'
-              ? <span className="zone-row__state zone-row__state--few"><Icon name="warning" size={16} />{t('event.fewLeft')}</span>
-              : <span className="zone-row__state zone-row__state--ok"><Icon name="ok" size={16} />{t('event.available')}</span>
+          : sale === 'closed'
+            ? <span className="zone-row__state zone-row__state--muted"><Icon name="ban" size={16} />{t('event.closed')}</span>
+            : level === 'soldOut'
+              ? <span className="zone-row__state zone-row__state--muted"><Icon name="ban" size={16} />{t('event.soldOutZone')}</span>
+              : level === 'few'
+                ? <span className="zone-row__state zone-row__state--few"><Icon name="warning" size={16} />{t('event.fewLeft')}</span>
+                : <span className="zone-row__state zone-row__state--ok"><Icon name="ok" size={16} />{t('event.available')}</span>
         return (
-          <li key={zone.id} className="zone-row">
-            <span className={`zone-chip zone-chip--${zoneTone(index)}`} aria-hidden="true" />
+          <li key={group.name} className="zone-row">
+            <span className={`zone-chip zone-chip--${toneOf(bands, group.max)}`} aria-hidden="true" />
             <span className="zone-row__name">
-              <span className="zone-row__title">{zone.name}</span>
-              <span className="zone-row__note">{zone.type === 'SEATED' ? t('event.seated') : t('event.general')}</span>
+              <span className="zone-row__title">{group.name}</span>
+              <span className="zone-row__note">
+                {group.type === 'SEATED' ? t('event.seated') : t('event.general')}
+                {group.count > 1 && ` · ${t('event.sections', { count: group.count })}`}
+              </span>
             </span>
             <span className="zone-row__price">
-              <span className="figure">{price(zone.price)}</span>
+              <span className="figure">{group.min === group.max ? price(group.max) : `${price(group.min)} – ${price(group.max)}`}</span>
               {state}
             </span>
           </li>
@@ -65,7 +73,8 @@ function OpeningCountdown({ saleOpensAt, now }: { saleOpensAt: string; now: numb
     <div className="opening">
       <h2 className="opening__title">{t('event.opensTitle')}</h2>
       <div className="opening__plates" role="timer" aria-live="off">
-        {([['hours', 'event.hours'], ['minutes', 'event.minutes'], ['seconds', 'event.seconds']] as const).map(([part, label]) => (
+        {([...(left.days ? [['days', 'event.days'] as const] : []), ['hours', 'event.hours'], ['minutes', 'event.minutes'],
+          ...(left.days ? [] : [['seconds', 'event.seconds'] as const])] as const).map(([part, label]) => (
           <span key={part} className="opening__part">
             <Plate size="lg">{left[part]}</Plate>
             <span className="opening__label">{t(label)}</span>
@@ -79,7 +88,7 @@ function OpeningCountdown({ saleOpensAt, now }: { saleOpensAt: string; now: numb
 
 export default function EventPage() {
   const { eventId = '' } = useParams()
-  const { t, price, date } = useI18n()
+  const { t, price, date, error: errorText } = useI18n()
   const { account } = useAuth()
   const now = useNow()
   const buyer = account?.role === 'BUYER'
@@ -87,13 +96,15 @@ export default function EventPage() {
   useDocumentTitle(query.data?.event.name)
 
   if (query.status === 'error' && query.error.status === 404) return <NotFoundPage />
-  if (query.status === 'error') return <ErrorState message={query.error && t('catalog.error')} onRetry={query.reload} />
+  if (query.status === 'error') return <ErrorState message={errorText(query.error.code)} onRetry={query.reload} />
   if (!query.data) return <Loading />
 
   const { event, availability, purchase } = query.data
   const haveAll = purchase !== null && purchase.bought >= purchase.purchaseLimit
-  const holding = purchase !== null && !haveAll && purchase.remaining === 0
-  const open = opensIn(event.saleOpensAt, now).open
+  // One reservation per event at a time, even with tickets left to buy.
+  const holding = purchase !== null && purchase.held > 0
+  const sale: Sale = Date.parse(event.saleClosesAt) <= now ? 'closed' : opensIn(event.saleOpensAt, now).open ? 'open' : 'notYet'
+  const open = sale === 'open'
   const soldOut = availability.every((a) => a.available === 0)
   const minPrice = Math.min(...event.zones.map((z) => Number(z.price)))
   const next = `/eventos/${event.id}/preferencias`
@@ -111,21 +122,23 @@ export default function EventPage() {
         </header>
         <section className="event__zones card">
           <h2 className="h3">{t('event.zones')}</h2>
-          <ZoneRows event={event} availability={availability} open={open} />
+          <ZoneRows event={event} availability={availability} sale={sale} />
         </section>
-        {!open && <OpeningCountdown saleOpensAt={event.saleOpensAt} now={now} />}
+        {sale === 'notYet' && <OpeningCountdown saleOpensAt={event.saleOpensAt} now={now} />}
         <div className="event__buy">
             <p className="muted">{t('event.fromFinal', { price: price(minPrice) })}</p>
-            {haveAll && (
+            {haveAll && !holding && (
               <>
                 <p className="callout callout--ok"><Icon name="check" size={18} />{t('event.haveAll', { limit: purchase.purchaseLimit })}</p>
                 <ButtonLink to="/entradas" block variant="secondary">{t('order.seeTickets')}</ButtonLink>
               </>
             )}
             {holding && <ButtonLink to="/reservas" block>{t('event.holding')}</ButtonLink>}
-            {open && !soldOut && !haveAll && !holding && <ButtonLink to={buyTo} block>{t('event.buy')}</ButtonLink>}
+            {open && !soldOut && !haveAll && !holding && <ButtonLink to={buyTo} state={{ entering: true }} block>{t('event.buy')}</ButtonLink>}
             {open && soldOut && <Button block disabled>{t('catalog.soldOut')}</Button>}
-            {!open && <Button variant="secondary" block disabled>{t('event.availableAt', { date: date(event.saleOpensAt) })}</Button>}
+            {open && !soldOut && <p className="muted">{t('event.openUntil', { date: date(event.saleClosesAt) })}</p>}
+            {sale === 'closed' && !holding && <Button variant="secondary" block disabled>{t('event.closed')}</Button>}
+            {sale === 'notYet' && <Button variant="secondary" block disabled>{t('event.availableAt', { date: date(event.saleOpensAt) })}</Button>}
         </div>
       </div>
     </article>

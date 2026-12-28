@@ -32,6 +32,7 @@ export function eventDetail(overrides: Record<string, unknown> = {}) {
     name: 'Noches de Cámara',
     startsAt: at(60 * 24 * 7),
     saleOpensAt: at(-60),
+    saleClosesAt: at(60 * 5),
     category: 'MUSIC',
     venue: { id: 5, name: 'Teatro Alameda', type: 'THEATRE' },
     zones,
@@ -77,7 +78,7 @@ export function anEvent(
 /** One card of GET /api/events (storefront CatalogController.EventCard). */
 export function card(overrides: Record<string, unknown> = {}) {
   return {
-    id: 1, name: 'Noches de Cámara', startsAt: at(60 * 24 * 7), saleOpensAt: at(-60), category: 'MUSIC',
+    id: 1, name: 'Noches de Cámara', startsAt: at(60 * 24 * 7), saleOpensAt: at(-60), saleClosesAt: at(60 * 5), category: 'MUSIC',
     venue: { id: 5, name: 'Teatro Alameda', type: 'THEATRE' }, minPrice: 28.0, saleState: 'ON_SALE', ...overrides,
   }
 }

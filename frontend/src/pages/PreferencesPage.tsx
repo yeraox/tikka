@@ -11,11 +11,11 @@ import { ErrorState, Loading } from '../components/StateMessage'
 import { Stepper } from '../components/Stepper'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useQuery } from '../hooks/useQuery'
-import { zoneTone } from '../lib/zones'
+import { priceBands, toneOf, zoneGroups } from '../lib/zones'
 
 export default function PreferencesPage() {
   const { eventId = '' } = useParams()
-  const { t, price, date } = useI18n()
+  const { t, price, date, error: errorText } = useI18n()
   const navigate = useNavigate()
   const query = useQuery(
     (signal) => Promise.all([catalog.event(eventId, signal), booking.purchase(eventId, signal)]),
@@ -26,14 +26,15 @@ export default function PreferencesPage() {
   const [accessible, setAccessible] = useState(false)
   useDocumentTitle(t('prefs.title'))
 
-  if (query.status === 'error') return <ErrorState message={t('code.EVENT_NOT_FOUND')} onRetry={query.reload} />
+  if (query.status === 'error') return <ErrorState message={errorText(query.error.code)} onRetry={query.reload} />
   if (!query.data) return <Loading />
 
   const [event, purchase] = query.data
-  // Nothing left to buy (all bought, or the rest already held): the event page says why and what to do.
-  if (purchase.remaining === 0) return <Navigate to={`/eventos/${event.id}`} replace />
+  // Nothing left to buy (all bought, or a reservation to finish): the event page says why and what to do.
+  if (purchase.remaining === 0 || purchase.held > 0) return <Navigate to={`/eventos/${event.id}`} replace />
   const perPerson = event.purchaseLimit ?? DEFAULT_PURCHASE_LIMIT
   const limit = Math.max(1, Math.min(perPerson, purchase.remaining))
+  const bands = priceBands(event.zones)
   const prices = event.zones.map((z) => Number(z.price))
   const top = Math.ceil(Math.max(...prices) / 10) * 10 + 20
   const perTicket = budget ?? Math.ceil(Math.max(...prices))
@@ -80,12 +81,12 @@ export default function PreferencesPage() {
         <p id="accessible-hint" className="hint">{t('prefs.accessibleHint')}</p>
       </div>
       <ul className="fit-list" aria-label={t('event.zones')}>
-        {event.zones.map((zone, index) => {
-          const fits = Number(zone.price) <= perTicket
+        {zoneGroups(event.zones).map((zone) => {
+          const fits = zone.min <= perTicket
           return (
-            <li key={zone.id} className={`fit ${fits ? '' : 'fit--out'}`}>
-              <span className={`zone-chip zone-chip--${zoneTone(index)}`} aria-hidden="true" />
-              <span className="grow">{zone.name} {price(zone.price)}</span>
+            <li key={zone.name} className={`fit ${fits ? '' : 'fit--out'}`}>
+              <span className={`zone-chip zone-chip--${toneOf(bands, zone.max)}`} aria-hidden="true" />
+              <span className="grow">{zone.name} {zone.min === zone.max ? price(zone.max) : `${price(zone.min)} – ${price(zone.max)}`}</span>
               <Icon name={fits ? 'check' : 'close'} size={18} />
               <span>{fits ? t('prefs.fits') : t('prefs.overBudget')}</span>
             </li>

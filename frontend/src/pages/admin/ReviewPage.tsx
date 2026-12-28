@@ -51,6 +51,7 @@ function Detail({ id, onDone }: { id: number; onDone: (message: string) => void 
         <div><dt>{t('org.venue')}</dt><dd>{event.venueName}</dd></div>
         <div><dt>{t('org.startsAt')}</dt><dd>{date(event.startsAt)}</dd></div>
         <div><dt>{t('org.opening')}</dt><dd>{date(event.saleOpensAt)}</dd></div>
+        <div><dt>{t('org.closing')}</dt><dd>{date(event.saleClosesAt)}</dd></div>
         <div><dt>{t('admin.limit')}</dt><dd>{t('admin.entries', { count: event.purchaseLimit })}</dd></div>
       </dl>
       <table className="table">

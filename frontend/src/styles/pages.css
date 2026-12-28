@@ -281,7 +281,10 @@ a.event-card:hover .event-card__cover img { scale: 1.04; }
 .sheet__eyebrow { display: flex; align-items: center; gap: var(--s2); font-size: 0.875rem; font-weight: 700; color: var(--brass-text); }
 .sheet__summary { font-size: 1.125rem; font-weight: 700; }
 .sheet__total { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+/* While choosing the zone it goes below the plan: pinned, it covered it on phones. */
+.sheet--below { position: static; margin-inline: 0; border: 1px solid var(--hairline); border-radius: var(--r-lg); box-shadow: none; }
 @media (min-width: 1024px) {
+  .sheet--below { position: sticky; }
   .sheet {
     top: calc(var(--topbar-h) + var(--s4));
     bottom: auto;
@@ -329,6 +332,9 @@ a.event-card:hover .event-card__cover img { scale: 1.04; }
 .reservation-card__timer .figure { font-size: 1.125rem; }
 .reservation-card .btn { justify-self: start; margin-top: var(--s2); }
 
+.ticket-section { display: grid; gap: var(--s4); }
+.ticket-section + .ticket-section { margin-top: var(--s6, 2rem); }
+.ticket-section__title { margin: 0; font: 700 1.125rem/1.3 var(--font-body); color: var(--ink-2); }
 .ticket-group { display: grid; gap: var(--s3); }
 .ticket-group + .ticket-group { margin-top: var(--s3); }
 .ticket-list { display: grid; gap: var(--s3); }
@@ -444,11 +450,10 @@ a.event-card:hover .event-card__cover img { scale: 1.04; }
 .venue-picker__bar .segmented { width: 200px; }
 
 .venue-plan { padding: var(--s3); border: 1px solid var(--hairline); border-radius: var(--r-lg); background: var(--surface-sunk); }
-.venue-plan__box { position: relative; width: 100%; max-height: 70vh; margin-inline: auto; }
+.venue-plan__box { position: relative; width: 100%; margin-inline: auto; }
 .venue-plan__box svg { display: block; width: 100%; height: 100%; }
 .venue-plan__hit {
   position: absolute;
-  inset: 0;
   padding: 0;
   border: 0;
   background: transparent;
@@ -457,31 +462,38 @@ a.event-card:hover .event-card__cover img { scale: 1.04; }
 .venue-plan__hit:disabled { cursor: not-allowed; }
 .venue-plan__hit:focus-visible { outline: none; }
 
-.venue-plan__decor polygon { fill: var(--surface); stroke: var(--hairline); stroke-width: 0.4; }
-.venue-plan__decor--pitch polygon { fill: light-dark(#d6e7d8, #1c2d20); stroke: light-dark(#9fc2a5, #3b5a41); }
-.venue-plan__decor--stage polygon { fill: var(--ink); stroke: none; }
-.venue-plan__decor text { fill: var(--ground); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; text-anchor: middle; dominant-baseline: central; }
+.venue-plan text { text-anchor: middle; dominant-baseline: central; pointer-events: none; fill: var(--ink); }
+.venue-plan__stage rect { fill: light-dark(var(--ink), #000); stroke: light-dark(transparent, var(--ink-2)); }
+.venue-plan__stage text { fill: #fff; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.venue-plan__pitch { fill: none; stroke: light-dark(#8fb09b, #3f6147); stroke-width: 1.3; }
+.venue-plan__pitch rect { fill: light-dark(#e4efe7, #17261b); }
+.venue-plan__pitch text { stroke: none; fill: light-dark(#35543f, #a9cbb3); font-weight: 700; }
 
-.venue-plan__section polygon { stroke: var(--surface); stroke-width: 0.8; stroke-linejoin: round; transition: fill 160ms var(--ease-out); }
-.venue-plan__section text { text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-.venue-plan__name { font-weight: 700; }
-.venue-plan__section--available polygon { fill: var(--teal-tint); stroke: var(--teal); }
-.venue-plan__section--available text { fill: var(--teal); }
-.venue-plan__section--few polygon { fill: var(--brass-tint); stroke: var(--brass); }
-.venue-plan__section--few text { fill: var(--brass-text); }
-.venue-plan__section--soldOut polygon { fill: var(--surface); stroke: var(--hairline); }
-.venue-plan__section--soldOut text, .venue-plan__section--closed text { fill: var(--ink-2); }
-.venue-plan__section--closed polygon { fill: transparent; stroke: var(--hairline); stroke-dasharray: 1.4 1.2; }
-.venue-plan__decor--pitch + .venue-plan__section--closed polygon { fill: transparent; }
-.venue-plan__section.is-active polygon { fill: var(--action); stroke: var(--action); }
-.venue-plan__section.is-active text { fill: var(--on-action); }
-.venue-plan__section.is-recommended:not(.is-active) polygon { stroke: var(--action); stroke-width: 1.4; }
+/* A section: pale shape, filled from the inside out with the share still free, in the hue of its price. */
+.venue-plan__section--brass { --tint: var(--brass-tint); --fill: light-dark(#e3c274, #6b5218); --edge: light-dark(#96701f, #d9b04e); }
+.venue-plan__section--teal { --tint: var(--teal-tint); --fill: light-dark(#93c6c8, #275a5c); --edge: var(--teal); }
+.venue-plan__section--indigo { --tint: var(--indigo-tint); --fill: light-dark(#b4b8ee, #42468a); --edge: var(--indigo); }
+.venue-plan__shape { fill: var(--tint); }
+.venue-plan__level { fill: var(--fill); }
+.venue-plan__edge { fill: none; stroke: var(--edge); stroke-width: 1.2; stroke-linejoin: round; }
+.venue-plan__free { font-weight: 700; font-variant-numeric: tabular-nums; }
+.is-sold-out .venue-plan__shape { fill: var(--surface-sunk); }
+.is-sold-out .venue-plan__edge { stroke: var(--ink-2); stroke-dasharray: 3 3; }
+.venue-plan .is-sold-out text { fill: var(--ink-2); }
+.venue-plan__floor :is(circle, polygon) { fill: var(--surface); stroke: var(--hairline); stroke-width: 1; }
+.venue-plan__floor text { fill: var(--ink-2); font-weight: 700; }
+.venue-plan__closed { fill: none; stroke: var(--hairline); stroke-width: 1; }
+.is-recommended .venue-plan__edge { stroke: var(--action); stroke-width: 3; }
+.is-active:not(.is-sold-out) .venue-plan__shape, .is-active .venue-plan__level { fill: var(--action); }
+.venue-plan .is-active:not(.is-sold-out) text { fill: var(--on-action); }
+.venue-plan__pointed { margin: var(--s2) 0 0; text-align: center; font-size: 0.875rem; color: var(--ink-2); }
 .venue-plan__box:has(.venue-plan__hit:focus-visible) svg { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: var(--r-sm); }
 
 .legend--plan .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px solid; }
-.legend--plan .swatch--available { background: var(--teal-tint); border-color: var(--teal); }
-.legend--plan .swatch--few { background: var(--brass-tint); border-color: var(--brass); }
-.legend--plan .swatch--soldOut { background: var(--surface); border-color: var(--hairline); }
+.legend--plan .swatch--brass { background: light-dark(#e3c274, #6b5218); border-color: light-dark(#96701f, #d9b04e); }
+.legend--plan .swatch--teal { background: light-dark(#93c6c8, #275a5c); border-color: var(--teal); }
+.legend--plan .swatch--indigo { background: light-dark(#b4b8ee, #42468a); border-color: var(--indigo); }
+.legend--plan .swatch--soldOut { background: var(--surface-sunk); border-color: var(--ink-2); border-style: dashed; }
 
 .zone-list { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
 .zone-list__item {
@@ -539,3 +551,14 @@ a.event-card:hover .event-card__cover img { scale: 1.04; }
 .purchase__code:hover { background: var(--action-tint); }
 .purchase__code .code { flex: 1; }
 .purchase__code > svg { color: var(--ink-2); }
+
+/* ---------- Organizer summary ---------- */
+
+.summary { padding: var(--s4); }
+.summary__list { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s5); margin: 0; }
+.summary__list dt { font-size: 0.875rem; color: var(--ink-2); }
+.summary__list dd { margin: 0; font-size: 1.125rem; font-weight: 700; }
+.summary__main dd { font-size: 1.5rem; }
+.nums { font-variant-numeric: tabular-nums; }
+.sale-status { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); justify-content: flex-end; }
+.sale-status a { display: inline-flex; align-items: center; min-height: 44px; }
