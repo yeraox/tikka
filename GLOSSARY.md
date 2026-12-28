@@ -40,6 +40,12 @@ _Evitar_: concierto, espectáculo, partido
 **Apertura de venta** (`SaleOpening`):
 Momento a partir del cual se puede crear una **Reserva** para un **Evento**.
 
+**Cierre de venta** (`SaleClosing`):
+Momento, siempre anterior al **Evento**, a partir del cual ya no se puede crear una **Reserva**, aunque queden plazas. Lo pone el **Organizador**.
+
+**Turno de venta** (`SaleWindow`):
+Las horas entre una **Apertura de venta** y su **Cierre de venta**. Si quedan plazas al cerrar, el **Organizador** puede abrir otro turno de la misma venta.
+
 ## Personas
 
 **Comprador** (`Buyer`):
@@ -61,6 +67,9 @@ _Evitar_: filtro
 
 **Recomendación** (`Recommendation`):
 Plazas que se proponen según las **Preferencias**. No quedan apartadas para nadie.
+
+**Sesión de compra** (`Checkout`):
+Tiempo que tiene un **Comprador** para elegir y pagar en un **Evento** desde que entra a comprar. Su **Reserva** caduca con ella.
 
 **Reserva** (`Reservation`):
 Plazas apartadas temporalmente para un **Comprador**, todas de la misma **Zona**. Caduca si no se paga.

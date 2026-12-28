@@ -1,6 +1,6 @@
 # Fase 11 · Revisión de la v1
 
-**Estado:** en revisión. Casos 1 a 24 aprobados y en verde (backend y frontend). Pendiente: PIT, k6 y la revisión del usuario en local.
+**Estado:** en revisión. Casos 1 a 54 aprobados y en verde (backend y frontend), PIT y k6 pasados. Pendiente: la revisión del usuario en local.
 
 Revisión de todo lo que se ve en la app con los datos de demo: fallos, permisos por rol, navegación y personalidad de las pantallas. La antigua fase 11 (cierre de la v1) pasa a ser la 12, y las siguientes se desplazan también una posición.
 
@@ -16,6 +16,37 @@ Revisión de todo lo que se ve en la app con los datos de demo: fallos, permisos
 | B6 | El límite de compra que usa el frontend es siempre 4 | backend y frontend | El detalle público no trae `purchaseLimit`. |
 | B7 | El catálogo hace una petición por evento y por zona | backend y frontend | No hay endpoint con recinto, precio mínimo y disponibilidad (fase 10). |
 | B8 | Las entradas se agrupan por evento, no por compra | frontend | `TicketsPage` agrupa por `eventId`; cada entrada ya trae `orderId`. |
+
+### Segunda pasada: recorrido completo con las tres cuentas (27-12-2026)
+
+De más a menos grave. Todos tienen un test que falla sin el arreglo, salvo los marcados «visual».
+
+| # | Fallo | Causa y arreglo |
+|---|---|---|
+| B9 | La disponibilidad del evento restaba a **cada** zona los asientos ocupados en **todas**: un evento podía salir agotado sin estarlo | `EventAvailability` usaba lo ocupado del evento entero. Ahora cuenta solo los asientos de la zona |
+| B10 | Se podía seguir comprando con el evento empezado o terminado | No había cierre de venta. Ahora 409 `SALE_CLOSED` (primero desde `starts_at`; desde la tercera pasada, desde el cierre del turno), y «Venta cerrada» en la ficha |
+| B11 | Casi nunca había recomendación | La web mandaba el presupuesto por entrada y la API espera el total |
+| B12 | Al volver a entrar, el reloj de compra ya estaba empezado | La sesión seguía viva aunque no hubiera reserva. Ver «Sesión de compra» |
+| B13 | La cuenta atrás dependía del reloj del dispositivo (mal ajustado, 7 o 13 minutos en vez de 10; de ahí también el «10:01») | La web usa la hora del servidor (cabecera `Date`) |
+| B14 | Ningún recinto usaba su plano | El detalle del evento no traía el tipo de recinto, y los datos simulados de los tests sí |
+| B15 | Un corte de red durante el pago dejaba «Procesando…» para siempre | La página dejaba de preguntar tras un error |
+| B16 | Si ya habías comprado antes en el evento, un primer rechazo decía que habías perdido los asientos, y seguían reservados | La web miraba `attempt`, que cuenta también los pedidos pagados. Ahora pregunta por la reserva |
+| B17 | La reserva que se está pagando salía con `NaN:NaN` y no aparecía en «Mis reservas» | Mientras se paga no tiene fecha de caducidad |
+| B18 | Tras perder la conexión, el mapa se quedaba con asientos viejos; los números del plano no cambiaban en directo | Al reconectar se vuelve a pedir todo, y el plano escucha los cambios |
+| B19 | Con una reserva en un evento, se ofrecía comprar más y la API lo rechazaba al final | La ficha ofrece terminar la reserva |
+| B20 | Un presupuesto como `1e999999999` en la recomendación (pública) daba error 500 y podía bloquear el servidor | Solo se aceptan importes normales |
+| B21 | «Algo ha fallado» al hacer una tercera reserva, repetir evento o llenar una zona | Faltaban cuatro mensajes de error |
+| B22 | Al acabarse el tiempo mientras se reservaba, la web volvía al evento sin decir nada | Ahora avisa |
+| B23 | Se podía entrar a los asientos pidiendo más entradas de las que quedan por persona | La cantidad se limita a lo que queda |
+| B24 | En el móvil, el panel «Recomendado» tapaba el plano | Mientras se elige zona va debajo (visual) |
+| B25 | Los botones del plano medían como el plano entero: el control por voz pulsaba en el centro | Cada botón ocupa su sección |
+| B26 | El organizador sin permiso veía «Ir al catálogo» | Lleva al inicio de su rol |
+| B27 | «Mis eventos» se cortaba en el móvil | Cada evento es una tarjeta (visual) |
+| B28 | Un evento nuevo enviado directamente a revisión se quedaba en `/nuevo`: al recargar, formulario vacío | Pasa a su propia dirección |
+| B29 | Límite por persona fuera de 1 a 10: error genérico | Lo dice junto al campo |
+| B30 | «La venta abre en 239 horas» | Se cuenta en días |
+| B31 | Un fallo de red en las preferencias decía que el evento no existe; con la sesión abierta, `/acceso` pedía entrar otra vez; «Reservar 1 asientos» | Textos y redirección corregidos |
+
 
 Antes de cerrar la fase se recorre la app entera con las tres cuentas, en el móvil y en el ordenador, y lo que aparezca se añade aquí.
 
@@ -70,7 +101,9 @@ Las reglas de reservas y pagos aplican a los puntos 1 a 3: los tests los escribe
 Reabrir una sesión caducada no exige esperar: se abre otra al momento. Lo resolverá la cola de la fase 13, que manda al final a quien vuelve.
 
 - Al pulsar Comprar se abre una sesión de compra de 10 minutos para ese evento y esa cuenta (solo compradores).
-- Volver a entrar al mismo evento devuelve la misma sesión, sin reiniciar el reloj.
+- Recargar o moverse dentro de la compra mantiene la sesión, sin reiniciar el reloj.
+- Volver a pulsar Comprar **sin tener una reserva** empieza otra vez con 10 minutos: no se retenía ninguna plaza. La web lo pide con `DELETE /api/events/{id}/checkout`, que no hace nada si hay una reserva viva o pagándose.
+- La venta se cierra a la hora de cierre de su turno: desde entonces no se abre sesión ni se reserva (409 `SALE_CLOSED`). Una reserva hecha antes se puede terminar de pagar.
 - La reserva hecha dentro de la sesión caduca cuando acaba la sesión. Ampliar una vez suma 5 minutos a las dos.
 - Al caducar, se liberan las plazas retenidas y se puede abrir otra sesión.
 - Vive en Redis, como las reservas. PostgreSQL no cambia.
@@ -111,6 +144,55 @@ Reabrir una sesión caducada no exige esperar: se abre otra al momento. Lo resol
 17. Cada pantalla que no es de inicio tiene un Volver que lleva al paso anterior.
 18. La cuenta atrás de la sesión se ve desde que se entra a comprar (preferencias, mapa, reserva y pago); al llegar a cero, avisa y vuelve al evento.
 
+### Segunda pasada
+
+25. El detalle público del evento trae el tipo de recinto.
+26. En la demo, el estadio tiene dos anillos (12 y 16 secciones); cada sección es una zona con su precio.
+27. Con las zonas de la demo, cada recinto usa su plano propio y nunca el genérico.
+28. Cada sección muestra sus asientos libres; una agotada muestra 0 y no se puede elegir.
+29. El estadio muestra el campo, no un escenario.
+30. Salir de la compra: sin reserva termina la sesión y la siguiente dura 10 minutos; con reserva viva o pagándose no cambia nada (`LeaveCheckoutTests`, subagente ciego).
+31. Cierre de venta (`SaleCloseTests`, subagente ciego); la regla definitiva es el caso 37.
+32. La disponibilidad de una zona solo cuenta sus asientos (`ZoneByZoneAvailabilityTests`, subagente ciego).
+33. Los fallos B11 a B31 (`PurchaseFlow.test.tsx`, `VenueShapes.test.tsx`, `Organizer.test.tsx`, `errors.test.ts`).
+
+### Tercera pasada (aprobados el 28-12-2026)
+
+Decisiones del usuario: la venta funciona por **turnos** de unas horas; si no se vende todo, se puede abrir otra vez la misma venta; el cierre lo pone el organizador; con una entrada vendida, el evento ya no se modifica; no se aprueba tarde; no hay eventos gratis; las entradas se separan en próximas y pasadas; portada de deporte genérica.
+
+Concretado al programarlo (se puede cambiar en `SaleCalendar`): un turno dura **12 horas como máximo** y cierra al menos **1 hora antes** del evento.
+
+**Turnos de venta** (reservas: subagente ciego)
+
+34. Sin hora de cierre, el evento no se puede crear ni editar (400).
+35. El cierre es posterior a la apertura y, como tarde, 1 hora antes del evento (400 `INVALID_DATES`). Justo 1 hora vale.
+36. Un turno dura como máximo 12 horas (400 `SALE_TOO_LONG`). Justo 12 vale.
+37. Desde el cierre no se abre sesión ni se reserva (409 `SALE_CLOSED`), aunque el evento no haya empezado.
+38. Una reserva hecha antes del cierre se puede pagar después.
+39. La ficha dice hasta cuándo se vende; el catálogo distingue «En venta», «Agotado» y «Venta cerrada».
+40. El administrador ve apertura y cierre al revisar.
+41. Migración V9: los eventos que ya existen cierran 12 horas después de abrir, o 1 hora antes del evento si llega antes.
+42. Volver a abrir (`POST /api/organizer/events/{id}/reopen`): solo un evento aprobado, propio, con el turno terminado (409 `SALE_NOT_CLOSED`) y entradas por vender (409 `SOLD_OUT`). El turno nuevo cumple 35 y 36, abre en el futuro y a 1 hora o más de otro evento. No pasa otra vez por revisión.
+43. Es la misma venta: lo vendido sigue vendido y el límite por persona cuenta lo comprado en turnos anteriores.
+
+**Aprobar, cambiar y precios**
+
+44. No se aprueba un evento cuya apertura ya pasó (409 `SALE_DATE_IN_PAST`); se puede rechazar.
+45. Con una entrada vendida o pagándose no se edita nada, ni el nombre (409 `EVENT_HAS_SALES`). Volver a abrir la venta sí se puede. Con todos los pedidos fallidos, caducados o reembolsados vuelve a ser editable.
+46. Un precio de 0 se rechaza (400). 0,01 vale.
+
+**Mis entradas y resumen del organizador**
+
+47. «Próximas» (la más cercana primero) y «Pasadas» (la más reciente primero). El apartado vacío no sale.
+48. Cada evento muestra vendidas, aforo e ingresos, solo de pedidos pagados; arriba, los totales y cuántos eventos hay en cada estado. Cada organizador ve solo lo suyo.
+
+**Recintos** (referencias M1 a M9)
+
+49. Pabellón: gradas en U (13 y 17 secciones) y pista. 50. Teatro: platea delantera (3), trasera (5), anfiteatro (6) y galería (7). 51. Sala: pista y balcón (11). 52. Festival, nuevo: VIP, General y Familias, con «Barras y aseos» sin poder tocarse. 53. Plaza circular, nueva: dos anillos (12 y 18) y pista central.
+54. Ninguna sección pisa a otra ni se sale del plano, y su número cae dentro. (Destapó que el césped del estadio pisaba las esquinas de la grada; corregido.)
+
+**Demo:** las ventas duran horas, así que al arrancar con el perfil `demo` se vuelven a abrir las que se hayan cerrado. «Monólogos en la Sala Faro» se deja cerrada a propósito, para probar a reabrirla.
+
 ## Hecho
 
 - Backend: módulo nuevo `storefront` (catálogo en una petición, sin ciclo catálogo↔reservas), `EventAvailability`, sesión de compra (`checkout.lua`), reglas de solo comprador en `SecurityConfig`, tipo de recinto (V8) y demo con recintos reales (el derbi no vende el césped).
@@ -127,31 +209,53 @@ Reabrir una sesión caducada no exige esperar: se abre otra al momento. Lo resol
 - `SeatsPage.test.tsx`: antes de elegir asientos se toca la zona en el plano (la zona ya no se elige con pestañas).
 - `CatalogPage.test.tsx` y `test/fixtures.ts`: los datos simulados siguen el nuevo `GET /api/events`.
 
+Segunda pasada:
+
+- `Organizer.test.tsx`, `CatalogApiTests`, `DemoDataTests` y `RecommendationValidationTests`: solo casos nuevos.
+- `SeatsPage.test.tsx`: «Reservar 1 asientos» pasa a «Reservar 1 asiento».
+- `OrderPage.test.tsx`: tras el segundo rechazo, la API simulada responde que la reserva ya no existe, como la real.
+- Los tests del frontend de `PurchaseFlow` se escribieron antes que el código, pero no se vieron en rojo a la primera porque Vitest no arrancaba con Node 20. Se comprobaron después rompiendo cada arreglo por separado: 20 roturas, 20 detectadas.
+
+Tercera pasada (cambia la regla que comprueban):
+
+- `SaleCloseTests`: mueve el cierre en vez del inicio del evento.
+- `OrganizerEventCreationTests`: el precio 0 se aceptaba y ahora se rechaza.
+- `DemoDataTests` y `VenueShapes.test.tsx`: zonas nuevas de teatro, pabellón y sala; se quita el caso de la grada de 20 × 25, que ya no existe.
+- `TestFixtures`, `ManagementApiTest`, `fixtures.ts`, `Admin.test.tsx`, `Organizer.test.tsx`: los eventos de prueba llevan hora de cierre.
+
+- `CheckoutSessionExpiryTests`: esperaba al final de la primera sesión; en una máquina lenta la reserva se hacía ya en otra y fallaba. Ahora espera al final de su propia reserva. Comprueba lo mismo.
+- `IntegrationTest`: la limpieza entre tests reintenta si choca con la pasarela simulada, que sigue respondiendo de fondo.
+
+## Verificación (28-12-2026)
+
+- **Tests:** backend 885, frontend 160, lint y build. En la última batería completa del backend fallaron 2 por el entorno (ver abajo) y pasaron al repetir sus clases.
+- **Reloj de WSL:** en esta máquina el reloj salta varios segundos adelante y atrás (medido: −1,3, +3,3 y +6,7 s en 40 s). Hace fallar de vez en cuando tests que miden tiempo, y en local puede mover la cuenta atrás. No es un fallo de la app.
+- **PIT:** reservas (`ReservationService`, `ReservationController`, `RedisReservations`, `EventAvailability`, `EventAvailabilityController`) 102 de 112 mutantes muertos (91 %); reglas de venta (`SaleCalendar`, `EventSales`, `EventAuthoring`, `EventReview`, `CatalogController`) 96 de 102 (94 %). Quedan 16 sin detectar: casi todos valores de retorno internos o código que el grupo de tests lanzado no recorre. Destapó dos bloqueos sin test: reabrir dos ventas a la vez y editar mientras alguien compra (`ConcurrentSaleChangesTests`; sin los bloqueos, los dos fallan).
+- **k6** (`./run.sh full crowd`, 1.000 compradores, dos copias): 693 plazas pagadas, 4.257 conflictos resueltos, reserva p95 276 ms, zona general 200 de 200, **ninguna invariante violada**, ningún pedido pendiente.
+- **Navegador:** los seis recintos, en móvil claro y escritorio oscuro, sin desbordes.
+
 ## Para retomar
 
-Estado al 27-12-2026: batería completa del backend en verde (778 tests, 0 fallos) y frontend en verde (86 tests, lint y build). En otro dispositivo, tras el `git pull`:
-
-1. `docker compose up -d`. Si la base de datos ya tenía la demo antigua, `docker compose down -v` (borra los datos locales), porque la demo solo se carga sin recintos.
-2. `cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo` y `cd frontend && npm install && npm run dev`.
-3. Revisar en local con las tres cuentas (`buyer@`, `organizer@`, `admin@tikka.test`, contraseña `demo-password`), en móvil y escritorio.
+1. **Node 22.22 o superior** (Vitest no arranca con Node 20).
+2. `docker compose up -d`. La demo solo se carga en una base sin recintos: con una base antigua, `docker compose down -v` (borra los datos locales).
+3. `cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo` y `cd frontend && npm install && npm run dev`.
+4. Revisar con las tres cuentas (`buyer@`, `organizer@`, `admin@tikka.test`, contraseña `demo-password`).
 
 Queda por hacer antes de cerrar:
 
-- [ ] PIT sobre `ReservationService`, `ReservationController`, `RedisReservations`, `EventAvailability` y `EventAvailabilityController` (se lanzó y no se llegó a leer el resultado).
-- [ ] k6 con `load-test/sale.js` (ya abre la sesión de compra) y la comprobación de invariantes en la base de datos.
 - [ ] Revisión visual del usuario y ajustes que salgan.
-- [ ] Recorrer la app con las tres cuentas buscando más fallos.
 
 ## Git recomendado
 
-El código de esta fase entró en los commits de la fase 10 (`git add` por carpetas), con mensajes de la fase 10. Solo quedan:
-
 ```bash
-git add load-test/sale.js
-git commit -m "test(load): open the purchase session before reserving"
+git add backend/src load-test/seed.sql
+git commit -m "feat(sales): sell in short windows that the organizer can reopen"
 
-git add docs/fases/fase-10.md docs/fases/fase-11.md
-git commit -m "docs(phase-11): record the v1 review and resume notes"
+git add frontend/src
+git commit -m "feat(frontend): draw every venue, show sale windows and organizer sales"
+
+git add docs DESIGN.md GLOSSARY.md
+git commit -m "docs(phase-11): record the full review, sale windows and venues"
 ```
 
-Al cerrar la fase se añadirán aquí los commits de lo que falte (PIT, k6 y ajustes de la revisión).
+Los arreglos de la segunda pasada van dentro de los dos primeros commits: tocan los mismos ficheros y separarlos exigiría `git add -p`.

@@ -160,7 +160,7 @@ Móvil primero (390 px); tableta 768 px y escritorio desde 1024 px son adaptacio
 
 En móvil (< 768 px) hay barra inferior con los destinos del rol (comprador: Eventos, Mis reservas, Mis entradas; organizador: Mis eventos, Nuevo evento; administrador: Revisión, Organizadores; visitante: Eventos, Entrar). Se oculta durante la compra (preferencias, plano y reserva), que tiene su propia barra de acción. Toda pantalla que no es inicio lleva «Volver» arriba a la izquierda, como enlace a la pantalla anterior. Sin gestos obligatorios; cada pantalla tiene URL propia.
 
-Plano del recinto: la zona se elige en un plano con la forma real del tipo de recinto (estadio con dos anillos y campo, vertical en móvil; pabellón en U con pista; teatro en abanico; sala con pista). Las secciones que el evento no vende se dibujan en discontinuo, sin poder tocarse. Siempre hay una vista de lista equivalente.
+Plano del recinto: la zona se elige en un plano con la forma real del tipo de recinto (estadio con dos anillos y campo, vertical en móvil; pabellón en U con pista; teatro en abanico; sala con pista y balcón; festival con zonas de pie; plaza circular). Cada sección lleva escritas sus plazas libres y se rellena en proporción; su color es su precio (tres franjas). Agotada: gris, borde discontinuo y un 0. Las que el evento no vende se dibujan solo con un contorno tenue, sin poder tocarse. Siempre hay una vista de lista equivalente.
 
 ## Elevation & Depth
 

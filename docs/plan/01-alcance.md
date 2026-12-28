@@ -20,13 +20,14 @@ Presupuesto: 0 €.
 - **Recomendación** de plazas, además de la selección manual. No aparta nada hasta confirmar.
 - **Mapa** en tiempo real.
 - **Reserva** de 10 minutos, con aviso y una ampliación de 5. Todas las plazas o ninguna.
+- **Venta por turnos** de unas horas (12 como máximo), que cierran al menos 1 hora antes del evento. Si quedan plazas, el organizador abre otro turno de la misma venta.
 - **Límite** por evento (4 por defecto), por cuenta y por tarjeta. Hasta 2 reservas activas por cuenta, en eventos distintos. Tope de peticiones.
 - **Pago** simulado con éxito, fallo y sin respuesta. El temporizador se congela mientras responde la pasarela (máximo 2 minutos). Si el cobro se rechaza, se vuelve a la reserva con el tiempo que quedaba (mínimo 2 minutos). Un único reintento por cuenta y evento: con dos rechazos se liberan las plazas. Se puede volver a reservar (desde la v1.1, pasando por el final de la cola).
 - **Mis entradas**, cada una con su código.
-- **Organizador:** crea y gestiona solo sus propios eventos sobre recintos predefinidos, con precios, aforo, límite y apertura de venta, y los envía a revisión. Con la venta abierta no se cambian precios ni zonas. Cada endpoint comprueba el propietario, con tests.
-- **Administrador:** aprueba o rechaza eventos y concede el rol de organizador. No se aprueba un evento cuya apertura de venta esté a menos de 1 hora de la de otro evento aprobado.
+- **Organizador:** crea y gestiona solo sus propios eventos sobre recintos predefinidos, con precios, aforo, límite y apertura de venta, y los envía a revisión. Con la venta abierta no se cambian precios ni zonas; con una entrada vendida no se cambia nada. No hay eventos gratis. Ve un resumen de sus ventas. Cada endpoint comprueba el propietario, con tests.
+- **Administrador:** aprueba o rechaza eventos y concede el rol de organizador. No se aprueba un evento cuya apertura de venta esté a menos de 1 hora de la de otro evento aprobado, o ya haya pasado.
 - **Orden dentro de la v1:** organizador y administrador se hacen después de que la venta funcione. Hasta entonces, los eventos se cargan por script.
-- **Recintos** ficticios: teatro, pabellón y estadio pequeño.
+- **Recintos** ficticios: teatro, pabellón, estadio pequeño, sala, festival y plaza circular.
 - **Idiomas:** interfaz en español e inglés. Móvil primero.
 
 ## Versiones

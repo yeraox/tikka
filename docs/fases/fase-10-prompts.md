@@ -346,7 +346,7 @@ CATEGORY: dance. A brass-coloured stage with one dancer in a dynamic leaping pos
 **Deporte**
 
 ```text
-CATEGORY: sport. A brass-coloured arena scene above the seat backs: a simple court or pitch seen in perspective as a rounded rectangle with centre line and circle, a ball and a pair of racket or goal silhouettes, floodlight beams as straight brass lines from the upper corners. Burgundy seat backs in the foreground.
+CATEGORY: sport. A brass-coloured arena scene above the seat backs: a simple court or pitch seen in perspective as a rounded rectangle with centre line and circle, one plain burgundy ball with no markings floating above it, two soft brass floodlight beams from the upper corners. No rackets, goals, nets, hoops or anything that points to one particular sport. Burgundy seat backs in the foreground.
 ```
 
 **Otros** (portada por defecto)
