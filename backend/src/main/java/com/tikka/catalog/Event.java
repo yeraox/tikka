@@ -27,6 +27,8 @@ class Event {
 
 	private Instant saleOpensAt;
 
+	private Instant saleClosesAt;
+
 	private String status;
 
 	private String category;
@@ -62,6 +64,10 @@ class Event {
 
 	Instant getStartsAt() {
 		return startsAt;
+	}
+
+	Instant getSaleClosesAt() {
+		return saleClosesAt;
 	}
 
 	Instant getSaleOpensAt() {

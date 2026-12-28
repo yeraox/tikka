@@ -35,12 +35,12 @@ class AdminController {
 	record ZoneView(long zoneId, String zoneName, String type, String price, Integer capacity) {
 	}
 
-	record Summary(long id, String name, String organizerEmail, String venueName, Instant startsAt, Instant saleOpensAt,
+	record Summary(long id, String name, String organizerEmail, String venueName, Instant startsAt, Instant saleOpensAt, Instant saleClosesAt,
 			String status) {
 	}
 
 	record Detail(long id, String name, String organizerEmail, long venueId, String venueName, String status,
-			Instant startsAt, Instant saleOpensAt, int purchaseLimit, String rejectionReason, List<ZoneView> zones) {
+			Instant startsAt, Instant saleOpensAt, Instant saleClosesAt, int purchaseLimit, String rejectionReason, List<ZoneView> zones) {
 	}
 
 	private final EventReview review;
@@ -58,7 +58,7 @@ class AdminController {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR");
 		}
 		return review.withStatus(status).stream().map(e -> new Summary(e.id(), e.name(), e.organizerEmail(),
-				e.venueName(), e.startsAt(), e.saleOpensAt(), e.status())).toList();
+				e.venueName(), e.startsAt(), e.saleOpensAt(), e.saleClosesAt(), e.status())).toList();
 	}
 
 	@GetMapping("/events/{id}")
@@ -83,7 +83,7 @@ class AdminController {
 
 	private static Detail detail(EventDetail e) {
 		return new Detail(e.id(), e.name(), e.organizerEmail(), e.venueId(), e.venueName(), e.status(), e.startsAt(),
-				e.saleOpensAt(), e.purchaseLimit(), e.rejectionReason(), e.zones().stream()
+				e.saleOpensAt(), e.saleClosesAt(), e.purchaseLimit(), e.rejectionReason(), e.zones().stream()
 						.map(z -> new ZoneView(z.zoneId(), z.zoneName(), z.type(), z.price().setScale(2).toPlainString(),
 								z.capacity()))
 						.toList());

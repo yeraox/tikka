@@ -11,6 +11,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.tikka.ApiException;
+import com.tikka.catalog.SaleCalendar;
+import com.tikka.order.EventSales;
 import com.tikka.catalog.CatalogLookup;
 import com.tikka.catalog.CatalogLookup.EventDetail;
 import com.tikka.catalog.CatalogLookup.VenueZone;
@@ -32,20 +34,27 @@ class EventAuthoring {
 
 	private final CatalogLookup catalog;
 
-	EventAuthoring(JdbcClient jdbc, TransactionTemplate tx, CatalogLookup catalog) {
+	private final SaleCalendar calendar;
+
+	private final EventSales sales;
+
+	EventAuthoring(JdbcClient jdbc, TransactionTemplate tx, CatalogLookup catalog, SaleCalendar calendar,
+			EventSales sales) {
 		this.jdbc = jdbc;
 		this.tx = tx;
 		this.catalog = catalog;
+		this.calendar = calendar;
+		this.sales = sales;
 	}
 
 	EventDetail create(long organizerId, EventRequest request) {
 		validate(request);
 		long id = tx.execute(status -> {
 			long created = jdbc.sql("""
-					INSERT INTO event (venue_id, organizer_id, name, starts_at, sale_opens_at, status, purchase_limit, category)
-					VALUES (?, ?, ?, ?, ?, 'DRAFT', ?, ?) RETURNING id""")
+					INSERT INTO event (venue_id, organizer_id, name, starts_at, sale_opens_at, sale_closes_at, status, purchase_limit, category)
+					VALUES (?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?) RETURNING id""")
 					.params(request.venueId(), organizerId, request.name().trim(), Timestamp.from(request.startsAt()),
-							Timestamp.from(request.saleOpensAt()), request.purchaseLimit(), request.categoryOrDefault())
+							Timestamp.from(request.saleOpensAt()), Timestamp.from(request.saleClosesAt()), request.purchaseLimit(), request.categoryOrDefault())
 					.query(Long.class).single();
 			insertZones(created, request.zones());
 			return created;
@@ -70,16 +79,21 @@ class EventAuthoring {
 			if ("IN_REVIEW".equals(current.status())) {
 				throw new ApiException(HttpStatus.CONFLICT, "EVENT_NOT_EDITABLE");
 			}
+			// The lock on the event also stops new orders until this ends: none can slip in after looking.
+			if (sales.of(eventId).committed() > 0) {
+				throw new ApiException(HttpStatus.CONFLICT, "EVENT_HAS_SALES");
+			}
 			validate(request);
 			if ("APPROVED".equals(current.status())) {
 				updateApproved(current, request);
 			}
 			else {
 				jdbc.sql("""
-						UPDATE event SET venue_id = ?, name = ?, starts_at = ?, sale_opens_at = ?, purchase_limit = ?, category = ?
+						UPDATE event SET venue_id = ?, name = ?, starts_at = ?, sale_opens_at = ?, sale_closes_at = ?, purchase_limit = ?, category = ?
 						WHERE id = ?""")
 						.params(request.venueId(), request.name().trim(), Timestamp.from(request.startsAt()),
-								Timestamp.from(request.saleOpensAt()), request.purchaseLimit(), request.categoryOrDefault(), eventId)
+								Timestamp.from(request.saleOpensAt()), Timestamp.from(request.saleClosesAt()), request.purchaseLimit(),
+								request.categoryOrDefault(), eventId)
 						.update();
 				jdbc.sql("DELETE FROM event_zone WHERE event_id = ?").param(eventId).update();
 				insertZones(eventId, request.zones());
@@ -88,7 +102,7 @@ class EventAuthoring {
 		return mine(organizerId, eventId);
 	}
 
-	/** After approval the opening, the venue and the set of zones are fixed; with the sale open so are prices, capacities, the limit and the category. */
+	/** After approval the opening, the venue and the set of zones are fixed; with the sale open so are its closing, prices, capacities, the limit and the category. */
 	private void updateApproved(EventDetail current, EventRequest request) {
 		Set<Long> currentZones = current.zones().stream().map(ZoneDetail::zoneId).collect(Collectors.toSet());
 		Set<Long> requestedZones = request.zones().stream().map(ZoneRequest::zoneId).collect(Collectors.toSet());
@@ -98,12 +112,13 @@ class EventAuthoring {
 		}
 		boolean salesOpen = !Instant.now().isBefore(current.saleOpensAt());
 		boolean changesCategory = !request.categoryOrDefault().equals(current.category());
-		if (salesOpen && (changesMoney(current, request) || changesCategory)) {
+		boolean changesClosing = !request.saleClosesAt().equals(current.saleClosesAt());
+		if (salesOpen && (changesMoney(current, request) || changesCategory || changesClosing)) {
 			throw new ApiException(HttpStatus.CONFLICT, "SALE_OPEN_LOCKED");
 		}
-		jdbc.sql("UPDATE event SET name = ?, starts_at = ?, purchase_limit = ?, category = ? WHERE id = ?")
-				.params(request.name().trim(), Timestamp.from(request.startsAt()), request.purchaseLimit(),
-						request.categoryOrDefault(), current.id())
+		jdbc.sql("UPDATE event SET name = ?, starts_at = ?, sale_closes_at = ?, purchase_limit = ?, category = ? WHERE id = ?")
+				.params(request.name().trim(), Timestamp.from(request.startsAt()), Timestamp.from(request.saleClosesAt()),
+						request.purchaseLimit(), request.categoryOrDefault(), current.id())
 				.update();
 		for (ZoneRequest zone : request.zones()) {
 			jdbc.sql("UPDATE event_zone SET price = ?, capacity = ? WHERE event_id = ? AND zone_id = ?")
@@ -133,10 +148,32 @@ class EventAuthoring {
 			if (!"DRAFT".equals(current.status()) && !"REJECTED".equals(current.status())) {
 				throw new ApiException(HttpStatus.CONFLICT, "INVALID_STATE");
 			}
-			if (!current.saleOpensAt().isAfter(Instant.now())) {
-				throw new ApiException(HttpStatus.CONFLICT, "SALE_DATE_IN_PAST");
-			}
+			calendar.requireFuture(current.saleOpensAt());
 			jdbc.sql("UPDATE event SET status = 'IN_REVIEW', rejection_reason = NULL WHERE id = ?").param(eventId).update();
+		});
+		return mine(organizerId, eventId);
+	}
+
+	/** A new sale window for what is left. It needs no review: nothing of what was approved changes but the hours. */
+	EventDetail reopen(long organizerId, long eventId, Instant opensAt, Instant closesAt) {
+		tx.executeWithoutResult(status -> {
+			calendar.lockOpenings();
+			lock(organizerId, eventId);
+			EventDetail current = mine(organizerId, eventId);
+			if (!"APPROVED".equals(current.status())) {
+				throw new ApiException(HttpStatus.CONFLICT, "INVALID_STATE");
+			}
+			if (Instant.now().isBefore(current.saleClosesAt())) {
+				throw new ApiException(HttpStatus.CONFLICT, "SALE_NOT_CLOSED");
+			}
+			if (sales.of(eventId).committed() >= catalog.capacityOf(eventId)) {
+				throw new ApiException(HttpStatus.CONFLICT, "SOLD_OUT");
+			}
+			calendar.requireValidWindow(opensAt, closesAt, current.startsAt());
+			calendar.requireFuture(opensAt);
+			calendar.requireApart(eventId, opensAt);
+			jdbc.sql("UPDATE event SET sale_opens_at = ?, sale_closes_at = ? WHERE id = ?")
+					.params(Timestamp.from(opensAt), Timestamp.from(closesAt), eventId).update();
 		});
 		return mine(organizerId, eventId);
 	}
@@ -158,9 +195,7 @@ class EventAuthoring {
 		if (!catalog.venueExists(request.venueId())) {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_VENUE");
 		}
-		if (!request.saleOpensAt().isBefore(request.startsAt())) {
-			throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_DATES");
-		}
+		calendar.requireValidWindow(request.saleOpensAt(), request.saleClosesAt(), request.startsAt());
 		Map<Long, VenueZone> zonesOfVenue = new HashMap<>();
 		catalog.zonesOfVenue(request.venueId()).forEach(z -> zonesOfVenue.put(z.id(), z));
 		Set<Long> seen = new HashSet<>();

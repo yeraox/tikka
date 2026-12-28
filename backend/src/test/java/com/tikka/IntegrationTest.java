@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -41,17 +42,30 @@ public abstract class IntegrationTest {
 
 	@BeforeEach
 	void cleanDatabase() {
-		jdbc.execute("""
-				DO $$ DECLARE t text; BEGIN
-				  FOR t IN SELECT tablename FROM pg_tables
-				           WHERE schemaname = 'public' AND tablename <> 'flyway_schema_history'
-				  LOOP EXECUTE 'TRUNCATE TABLE ' || quote_ident(t) || ' CASCADE'; END LOOP;
-				END $$""");
+		truncateEverything(3);
 		redis.execute((RedisCallback<Object>) connection -> {
 			connection.serverCommands().flushAll();
 			return null;
 		});
 		fixtures = new TestFixtures(jdbc);
+	}
+
+	/** The simulated gateway of the previous test may still be answering: if both lock each other, clean again. */
+	private void truncateEverything(int attempts) {
+		try {
+			jdbc.execute("""
+					DO $$ DECLARE t text; BEGIN
+					  FOR t IN SELECT tablename FROM pg_tables
+					           WHERE schemaname = 'public' AND tablename <> 'flyway_schema_history'
+					  LOOP EXECUTE 'TRUNCATE TABLE ' || quote_ident(t) || ' CASCADE'; END LOOP;
+					END $$""");
+		}
+		catch (PessimisticLockingFailureException deadlock) {
+			if (attempts == 1) {
+				throw deadlock;
+			}
+			truncateEverything(attempts - 1);
+		}
 	}
 
 }

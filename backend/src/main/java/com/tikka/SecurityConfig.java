@@ -65,6 +65,7 @@ class SecurityConfig {
 				.authorizeHttpRequests(requests -> requests
 						// buying is for buyers only: organizers and administrators get 403
 						.requestMatchers(HttpMethod.POST, "/api/events/*/checkout", "/api/events/*/reservations").hasRole("BUYER")
+						.requestMatchers(HttpMethod.DELETE, "/api/events/*/checkout").hasRole("BUYER")
 						.requestMatchers("/api/reservations/**", "/api/orders/**", "/api/tickets", "/api/me/**").hasRole("BUYER")
 						.requestMatchers(HttpMethod.GET, "/api/events/**").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()

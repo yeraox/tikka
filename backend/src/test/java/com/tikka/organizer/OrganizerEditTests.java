@@ -41,7 +41,8 @@ class OrganizerEditTests extends ManagementApiTest {
 			zones.add(new Zone(zoneIds.get(i).longValue(), prices.get(i), capacities.get(i) == null ? null : capacities.get(i).intValue()));
 		}
 		return new EventBody(longOf(event, "$.venueId"), text(event, "$.name"), Instant.parse(text(event, "$.startsAt")),
-				Instant.parse(text(event, "$.saleOpensAt")), (int) longOf(event, "$.purchaseLimit"), zones);
+				Instant.parse(text(event, "$.saleOpensAt")), (int) longOf(event, "$.purchaseLimit"), zones)
+				.withSale(Instant.parse(text(event, "$.saleOpensAt")), Instant.parse(text(event, "$.saleClosesAt")));
 	}
 
 	// ---------------------------------------------------------------- case 17
@@ -148,6 +149,24 @@ class OrganizerEditTests extends ManagementApiTest {
 		assertThat(currentBody(id).saleOpensAt()).isEqualTo(now.saleOpensAt());
 		assertThat(currentBody(id).venueId()).isEqualTo(venue.id());
 		assertThat(currentBody(id).zones()).hasSize(2);
+	}
+
+	// Phase 11, sale windows
+	@Test
+	void theClosingChangesUntilTheSaleOpensAndIsLockedAfter() {
+		long id = approved(ana, boss, validBody(venue));
+		EventBody now = currentBody(id);
+		Instant later = now.saleOpensAt().plus(5, ChronoUnit.HOURS);
+
+		assertThat(edit(id, now.withSale(now.saleOpensAt(), later))).hasStatusOk();
+		assertThat(currentBody(id).saleClosesAt()).isEqualTo(later);
+
+		saleOpenedAt(id, Instant.now().minus(1, ChronoUnit.HOURS).truncatedTo(ChronoUnit.SECONDS));
+		EventBody open = currentBody(id);
+		MvcTestResult result = edit(id, open.withSale(open.saleOpensAt(), open.saleClosesAt().plus(1, ChronoUnit.HOURS)));
+		assertThat(result).hasStatus(409);
+		assertThat(code(result)).isEqualTo("SALE_OPEN_LOCKED");
+		assertThat(currentBody(id).saleClosesAt()).isEqualTo(open.saleClosesAt());
 	}
 
 	// ---------------------------------------------------------------- case 21

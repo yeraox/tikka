@@ -115,4 +115,16 @@ class CatalogApiTests extends IntegrationTest {
 		assertThat(mvc.get().uri("/api/events/{id}", draft)).hasStatus(404);
 	}
 
+	// Phase 11, case 25: the page draws the plan of the venue from its kind.
+
+	@Test
+	void eventDetailSaysTheKindOfVenue() {
+		long venue = fixtures.venue("Estadio Municipal");
+		fixtures.venueType(venue, "STADIUM");
+		long event = fixtures.approvedEvent(venue, "Derbi", 20);
+
+		assertThat(mvc.get().uri("/api/events/{id}", event)).hasStatusOk()
+				.bodyJson().extractingPath("$.venue.type").asString().isEqualTo("STADIUM");
+	}
+
 }

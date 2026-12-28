@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 public class CatalogLookup {
 
 	/** An approved event, as the sale needs it. */
-	public record SaleInfo(long eventId, Instant saleOpensAt, int purchaseLimit) {
+	public record SaleInfo(long eventId, Instant saleOpensAt, Instant saleClosesAt, int purchaseLimit) {
 	}
 
 	/** A zone of an event. {@code capacity} is only meaningful for general zones. */
@@ -37,7 +37,7 @@ public class CatalogLookup {
 
 	/** An event in any status, with its organizer and zones. */
 	public record EventDetail(long id, String name, long venueId, String venueName, String status, Instant startsAt,
-			Instant saleOpensAt, int purchaseLimit, String rejectionReason, String category, long organizerId,
+			Instant saleOpensAt, Instant saleClosesAt, int purchaseLimit, String rejectionReason, String category, long organizerId,
 			String organizerEmail, List<ZoneDetail> zones) {
 	}
 
@@ -59,9 +59,10 @@ public class CatalogLookup {
 
 	/** The event if it exists and is approved. */
 	public Optional<SaleInfo> approvedEvent(long eventId) {
-		return jdbc.sql("SELECT sale_opens_at, purchase_limit FROM event WHERE id = ? AND status = 'APPROVED'")
+		return jdbc.sql("SELECT sale_opens_at, sale_closes_at, purchase_limit FROM event WHERE id = ? AND status = 'APPROVED'")
 				.param(eventId)
-				.query((rs, i) -> new SaleInfo(eventId, rs.getTimestamp(1).toInstant(), rs.getInt(2)))
+				.query((rs, i) -> new SaleInfo(eventId, rs.getTimestamp(1).toInstant(), rs.getTimestamp(2).toInstant(),
+						rs.getInt(3)))
 				.optional();
 	}
 
@@ -138,25 +139,35 @@ public class CatalogLookup {
 	}
 
 	/** An approved event still to come, with its venue, as the public catalogue lists it. */
-	public record UpcomingEvent(long id, String name, Instant startsAt, Instant saleOpensAt, String category,
+	public record UpcomingEvent(long id, String name, Instant startsAt, Instant saleOpensAt, Instant saleClosesAt, String category,
 			long venueId, String venueName, String venueType) {
 	}
 
 	/** Approved events that have not started yet, soonest first. */
 	public List<UpcomingEvent> upcomingEvents() {
 		return jdbc.sql("""
-				SELECT e.id, e.name, e.starts_at, e.sale_opens_at, e.category, v.id, v.name, v.type
+				SELECT e.id, e.name, e.starts_at, e.sale_opens_at, e.sale_closes_at, e.category, v.id, v.name, v.type
 				FROM event e JOIN venue v ON v.id = e.venue_id
 				WHERE e.status = 'APPROVED' AND e.starts_at > now()
 				ORDER BY e.starts_at, e.id""")
 				.query((rs, i) -> new UpcomingEvent(rs.getLong(1), rs.getString(2), rs.getTimestamp(3).toInstant(),
-						rs.getTimestamp(4).toInstant(), rs.getString(5), rs.getLong(6), rs.getString(7), rs.getString(8)))
+						rs.getTimestamp(4).toInstant(), rs.getTimestamp(5).toInstant(), rs.getString(6), rs.getLong(7),
+						rs.getString(8), rs.getString(9)))
 				.list();
 	}
 
-	/** Number of seats of a seated zone. */
-	public int seatCount(long zoneId) {
-		return jdbc.sql("SELECT count(*) FROM seat WHERE zone_id = ?").param(zoneId).query(Integer.class).single();
+	/** Ids of the seats of a seated zone. */
+	public List<Long> seatIdsOfZone(long zoneId) {
+		return jdbc.sql("SELECT id FROM seat WHERE zone_id = ?").param(zoneId).query(Long.class).list();
+	}
+
+	/** Every place on sale in the event: the seats of its numbered zones and the capacity of the general ones. */
+	public int capacityOf(long eventId) {
+		return jdbc.sql("""
+				SELECT COALESCE(sum(CASE WHEN z.type = 'SEATED' THEN (SELECT count(*) FROM seat s WHERE s.zone_id = z.id)
+				                         ELSE COALESCE(ez.capacity, 0) END), 0)
+				FROM event_zone ez JOIN zone z ON z.id = ez.zone_id WHERE ez.event_id = ?""")
+				.param(eventId).query(Integer.class).single();
 	}
 
 	/** The event whatever its status. */
@@ -172,14 +183,14 @@ public class CatalogLookup {
 	}
 
 	private static final String EVENT_COLUMNS = """
-			SELECT e.id, e.name, e.venue_id, v.name AS venue_name, e.status, e.starts_at, e.sale_opens_at,
+			SELECT e.id, e.name, e.venue_id, v.name AS venue_name, e.status, e.starts_at, e.sale_opens_at, e.sale_closes_at,
 			       e.purchase_limit, e.rejection_reason, e.category, e.organizer_id, a.email
 			FROM event e JOIN venue v ON v.id = e.venue_id JOIN account a ON a.id = e.organizer_id""";
 
 	private static EventDetail event(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
 		return new EventDetail(rs.getLong("id"), rs.getString("name"), rs.getLong("venue_id"),
 				rs.getString("venue_name"), rs.getString("status"), rs.getTimestamp("starts_at").toInstant(),
-				rs.getTimestamp("sale_opens_at").toInstant(), rs.getInt("purchase_limit"),
+				rs.getTimestamp("sale_opens_at").toInstant(), rs.getTimestamp("sale_closes_at").toInstant(), rs.getInt("purchase_limit"),
 				rs.getString("rejection_reason"), rs.getString("category"), rs.getLong("organizer_id"), rs.getString("email"), List.of());
 	}
 
@@ -191,7 +202,7 @@ public class CatalogLookup {
 				.query((rs, i) -> new ZoneDetail(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getBigDecimal(4),
 						(Integer) rs.getObject(5)))
 				.list();
-		return new EventDetail(e.id(), e.name(), e.venueId(), e.venueName(), e.status(), e.startsAt(), e.saleOpensAt(),
+		return new EventDetail(e.id(), e.name(), e.venueId(), e.venueName(), e.status(), e.startsAt(), e.saleOpensAt(), e.saleClosesAt(),
 				e.purchaseLimit(), e.rejectionReason(), e.category(), e.organizerId(), e.organizerEmail(), zones);
 	}
 

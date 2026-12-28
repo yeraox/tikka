@@ -42,22 +42,33 @@ class ReservationService {
 	}
 
 	Checkout checkout(long account, long eventId) {
-		SaleInfo event = catalog.approvedEvent(eventId)
-				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "EVENT_NOT_FOUND"));
-		if (Instant.now().isBefore(event.saleOpensAt())) {
-			throw new ApiException(HttpStatus.CONFLICT, "SALE_NOT_OPEN");
-		}
+		onSale(eventId);
 		RedisReservations.Answer answer = store.checkout(account, eventId, properties.duration());
 		return new Checkout(eventId, Instant.ofEpochMilli(Long.parseLong(answer.text(0))), "1".equals(answer.text(1)));
 	}
 
-	ReservationView create(long account, long eventId, Request request) {
-		limitRate(account);
+	/** Leaving without a reservation ends the session, so the next purchase starts with its full time. */
+	void leave(long account, long eventId) {
+		store.leave(account, eventId);
+	}
+
+	/** The sale lasts from its opening until its closing. */
+	private SaleInfo onSale(long eventId) {
 		SaleInfo event = catalog.approvedEvent(eventId)
 				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "EVENT_NOT_FOUND"));
-		if (Instant.now().isBefore(event.saleOpensAt())) {
+		Instant now = Instant.now();
+		if (now.isBefore(event.saleOpensAt())) {
 			throw new ApiException(HttpStatus.CONFLICT, "SALE_NOT_OPEN");
 		}
+		if (!now.isBefore(event.saleClosesAt())) {
+			throw new ApiException(HttpStatus.CONFLICT, "SALE_CLOSED");
+		}
+		return event;
+	}
+
+	ReservationView create(long account, long eventId, Request request) {
+		limitRate(account);
+		SaleInfo event = onSale(eventId);
 		if (request.zoneId() == null) {
 			throw invalidSelection();
 		}

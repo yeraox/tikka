@@ -96,6 +96,32 @@ class OrganizerEventCreationTests extends ManagementApiTest {
 	void missingDatesAreRejected() {
 		assertRejected(validBody(venue).withStartsAt(null), "VALIDATION_ERROR");
 		assertRejected(validBody(venue).withSaleOpensAt(null), "VALIDATION_ERROR");
+		assertRejected(validBody(venue).withSale(validBody(venue).saleOpensAt(), null), "VALIDATION_ERROR");
+	}
+
+	// Phase 11, case 35
+	@Test
+	void theSaleClosesAfterOpeningAndAtLeastOneHourBeforeTheEvent() {
+		Instant starts = Instant.parse("2031-05-10T20:00:00Z");
+		var body = validBody(venue).withStartsAt(starts);
+
+		assertRejected(body.withSale(Instant.parse("2031-05-10T12:00:00Z"), Instant.parse("2031-05-10T12:00:00Z")), "INVALID_DATES");
+		assertRejected(body.withSale(Instant.parse("2031-05-10T12:00:00Z"), Instant.parse("2031-05-10T11:00:00Z")), "INVALID_DATES");
+		assertRejected(body.withSale(Instant.parse("2031-05-10T12:00:00Z"), Instant.parse("2031-05-10T19:00:01Z")), "INVALID_DATES");
+		MvcTestResult justInTime = post(ana, "/api/organizer/events",
+				body.withSale(Instant.parse("2031-05-10T12:00:00Z"), Instant.parse("2031-05-10T19:00:00Z")).json());
+		assertThat(justInTime).hasStatus(201);
+		assertThat(text(justInTime, "$.saleClosesAt")).isEqualTo("2031-05-10T19:00:00Z");
+	}
+
+	// Phase 11, case 36
+	@Test
+	void theSaleLastsTwelveHoursAtMost() {
+		var body = validBody(venue).withStartsAt(Instant.parse("2031-05-10T20:00:00Z"));
+
+		assertRejected(body.withSale(Instant.parse("2031-05-01T08:00:00Z"), Instant.parse("2031-05-01T20:00:01Z")), "SALE_TOO_LONG");
+		assertThat(post(ana, "/api/organizer/events",
+				body.withSale(Instant.parse("2031-05-01T08:00:00Z"), Instant.parse("2031-05-01T20:00:00Z")).json())).hasStatus(201);
 	}
 
 	@Test
@@ -124,8 +150,9 @@ class OrganizerEventCreationTests extends ManagementApiTest {
 	}
 
 	@Test
-	void aFreePriceIsAccepted() {
-		assertThat(post(ana, "/api/organizer/events", validBody(venue).withZones(new Zone(venue.seated(), "0.00", null)).json()))
+	void aFreePriceIsRejectedAndOneCentIsAccepted() {
+		assertRejected(validBody(venue).withZones(new Zone(venue.seated(), "0.00", null)), "VALIDATION_ERROR");
+		assertThat(post(ana, "/api/organizer/events", validBody(venue).withZones(new Zone(venue.seated(), "0.01", null)).json()))
 				.hasStatus(201);
 	}
 

@@ -24,13 +24,13 @@ class EventController {
 		this.eventZones = eventZones;
 	}
 
-	record VenueView(Long id, String name) {
+	record VenueView(Long id, String name, String type) {
 	}
 
 	record ZoneView(Long id, String name, String type, BigDecimal price) {
 	}
 
-	record EventDetail(Long id, String name, Instant startsAt, Instant saleOpensAt, String category, int purchaseLimit,
+	record EventDetail(Long id, String name, Instant startsAt, Instant saleOpensAt, Instant saleClosesAt, String category, int purchaseLimit,
 			VenueView venue, List<ZoneView> zones) {
 	}
 
@@ -43,8 +43,8 @@ class EventController {
 				.map(ez -> new ZoneView(ez.getZone().getId(), ez.getZone().getName(), ez.getZone().getType(), ez.getPrice()))
 				.toList();
 		Venue venue = event.getVenue();
-		return new EventDetail(event.getId(), event.getName(), event.getStartsAt(), event.getSaleOpensAt(), event.getCategory(),
-				event.getPurchaseLimit(), new VenueView(venue.getId(), venue.getName()), zones);
+		return new EventDetail(event.getId(), event.getName(), event.getStartsAt(), event.getSaleOpensAt(), event.getSaleClosesAt(), event.getCategory(),
+				event.getPurchaseLimit(), new VenueView(venue.getId(), venue.getName(), venue.getType()), zones);
 	}
 
 }

@@ -29,6 +29,12 @@ class ReservationController {
 		return reservations.checkout(buyer.id(), eventId);
 	}
 
+	@DeleteMapping("/events/{eventId}/checkout")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void leave(@AuthenticationPrincipal AccountPrincipal buyer, @PathVariable long eventId) {
+		reservations.leave(buyer.id(), eventId);
+	}
+
 	@PostMapping("/events/{eventId}/reservations")
 	@ResponseStatus(HttpStatus.CREATED)
 	ReservationView create(@AuthenticationPrincipal AccountPrincipal buyer, @PathVariable long eventId,

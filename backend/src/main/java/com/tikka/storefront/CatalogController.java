@@ -20,7 +20,7 @@ class CatalogController {
 	record VenueView(long id, String name, String type) {
 	}
 
-	record EventCard(long id, String name, Instant startsAt, Instant saleOpensAt, String category, VenueView venue,
+	record EventCard(long id, String name, Instant startsAt, Instant saleOpensAt, Instant saleClosesAt, String category, VenueView venue,
 			BigDecimal minPrice, String saleState) {
 	}
 
@@ -50,7 +50,7 @@ class CatalogController {
 	private EventCard card(UpcomingEvent event, Instant now, Occupancy occupancy) {
 		List<EventZoneInfo> zones = catalog.zonesOfEvent(event.id());
 		BigDecimal minPrice = zones.stream().map(EventZoneInfo::price).min(Comparator.naturalOrder()).orElse(null);
-		return new EventCard(event.id(), event.name(), event.startsAt(), event.saleOpensAt(), event.category(),
+		return new EventCard(event.id(), event.name(), event.startsAt(), event.saleOpensAt(), event.saleClosesAt(), event.category(),
 				new VenueView(event.venueId(), event.venueName(), event.venueType()), minPrice, saleState(event, now, occupancy));
 	}
 
@@ -62,16 +62,17 @@ class CatalogController {
 		if (now.isBefore(event.saleOpensAt())) {
 			return "NOT_YET";
 		}
+		String withPlacesLeft = now.isBefore(event.saleClosesAt()) ? "ON_SALE" : "CLOSED";
 		if (!occupancy.reachable) {
-			return "ON_SALE";
+			return withPlacesLeft;
 		}
 		try {
 			boolean anyFree = availability.of(event.id()).stream().anyMatch(zone -> zone.available() > 0);
-			return anyFree ? "ON_SALE" : "SOLD_OUT";
+			return anyFree ? withPlacesLeft : "SOLD_OUT";
 		}
 		catch (ApiException unavailable) {
 			occupancy.reachable = false;
-			return "ON_SALE";
+			return withPlacesLeft;
 		}
 	}
 

@@ -95,23 +95,6 @@ class DemoDataTests extends IntegrationTest {
 	}
 
 	@Test
-	void theDemoEastStandOfPabellonNorteHasTwentyRowsOfTwentyFiveSeats() {
-		demoData.load();
-
-		long gradas = jdbc.queryForObject("""
-				SELECT z.id FROM zone z JOIN venue v ON v.id = z.venue_id
-				WHERE v.name = 'Pabell\u00f3n Norte' AND z.name = 'Lateral Este'""", Long.class);
-
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM seat WHERE zone_id = ?", Integer.class, gradas))
-				.isEqualTo(500);
-		assertThat(jdbc.queryForObject("SELECT count(DISTINCT row_label) FROM seat WHERE zone_id = ?",
-				Integer.class, gradas)).isEqualTo(20);
-		assertThat(jdbc.queryForObject("""
-				SELECT count(*) FROM (SELECT row_label FROM seat WHERE zone_id = ?
-				GROUP BY row_label HAVING count(*) <> 25) odd""", Integer.class, gradas)).isZero();
-	}
-
-	@Test
 	void loadingTheDemoDataTwiceDoesNotDuplicateItsSeats() {
 		demoData.load();
 		int seats = jdbc.queryForObject("SELECT count(*) FROM seat", Integer.class);
@@ -130,8 +113,8 @@ class DemoDataTests extends IntegrationTest {
 
 		String events = mvc.get().uri("/api/events").exchange().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 		java.util.List<String> kinds = com.jayway.jsonpath.JsonPath.read(events, "$[*].venue.type");
-		assertThat(kinds).isNotEmpty().allSatisfy(kind -> assertThat(kind).isIn("STADIUM", "ARENA", "THEATRE", "CLUB"));
-		assertThat(kinds).contains("STADIUM", "ARENA", "THEATRE", "CLUB");
+		assertThat(kinds).isNotEmpty().allSatisfy(kind -> assertThat(kind).isIn("STADIUM", "ARENA", "THEATRE", "CLUB", "FESTIVAL", "ROUND_ARENA"));
+		assertThat(kinds).contains("STADIUM", "ARENA", "THEATRE", "CLUB", "FESTIVAL", "ROUND_ARENA");
 
 		java.util.List<Integer> matches = com.jayway.jsonpath.JsonPath.read(events, "$[?(@.category == 'SPORT')].id");
 		assertThat(matches).isNotEmpty();
@@ -139,6 +122,65 @@ class DemoDataTests extends IntegrationTest {
 			assertThat(mvc.get().uri("/api/events/{id}", match)).hasStatusOk()
 					.bodyJson().extractingPath("$.zones[?(@.type == 'GENERAL')]").asArray().isEmpty();
 		}
+	}
+
+	// Phase 11, case 26: the stadium is sold by sections, in two rings.
+
+	@Test
+	void theDemoStadiumHasTwoRingsOfSectionsEachWithItsPriceInTheMatch() throws Exception {
+		demoData.load();
+
+		String events = mvc.get().uri("/api/events").exchange().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		java.util.List<Integer> matches = com.jayway.jsonpath.JsonPath.read(events, "$[?(@.category == 'SPORT')].id");
+		assertThat(matches).hasSize(1);
+		String match = mvc.get().uri("/api/events/{id}", matches.get(0)).exchange().getResponse()
+				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+		java.util.List<String> names = com.jayway.jsonpath.JsonPath.read(match, "$.zones[*].name");
+		assertThat(names).hasSize(28).doesNotHaveDuplicates()
+				.contains("Grada Baja 101", "Grada Baja 112", "Grada Alta 201", "Grada Alta 216");
+		assertThat(names.stream().filter(name -> name.startsWith("Grada Baja 1"))).hasSize(12);
+		assertThat(names.stream().filter(name -> name.startsWith("Grada Alta 2"))).hasSize(16);
+		java.util.List<Double> side = com.jayway.jsonpath.JsonPath.read(match, "$.zones[?(@.name == 'Grada Baja 103')].price");
+		java.util.List<Double> end = com.jayway.jsonpath.JsonPath.read(match, "$.zones[?(@.name == 'Grada Baja 101')].price");
+		java.util.List<Double> top = com.jayway.jsonpath.JsonPath.read(match, "$.zones[?(@.name == 'Grada Alta 201')].price");
+		assertThat(side).containsExactly(90.0);
+		assertThat(end).containsExactly(70.0);
+		assertThat(top).containsExactly(40.0);
+	}
+
+	// Phase 11, case 27: these are the names the plans of the frontend draw (frontend/src/lib/venuePlans.ts).
+
+	@Test
+	void theOtherDemoVenuesHaveTheZonesTheirPlansDraw() {
+		demoData.load();
+
+		String zones = "SELECT z.name FROM zone z JOIN venue v ON v.id = z.venue_id WHERE v.type = ? ORDER BY z.name";
+		assertThat(jdbc.queryForList(zones, String.class, "ARENA")).hasSize(31)
+				.contains("Grada Baja 101", "Grada Baja 113", "Grada Alta 201", "Grada Alta 217", "Pista");
+		assertThat(jdbc.queryForList(zones, String.class, "THEATRE")).hasSize(21)
+				.contains("Platea Delantera 1", "Platea Delantera 3", "Platea Trasera 4", "Platea Trasera 8", "Anfiteatro 9",
+						"Anfiteatro 14", "Galería 15", "Galería 21");
+		assertThat(jdbc.queryForList(zones, String.class, "CLUB")).hasSize(12).contains("Balcón 1", "Balcón 11", "Pista");
+		assertThat(jdbc.queryForList(zones, String.class, "FESTIVAL"))
+				.containsExactlyInAnyOrder("VIP", "General", "Familias");
+		assertThat(jdbc.queryForList(zones, String.class, "ROUND_ARENA")).hasSize(30)
+				.contains("Grada Baja 1", "Grada Baja 12", "Grada Alta 13", "Grada Alta 30");
+	}
+
+	// Phase 11: demo sales last hours, so starting the demo again another day opens them again.
+
+	@Test
+	void startingTheDemoAgainReopensItsSalesThatHadClosed() {
+		demoData.load();
+		jdbc.update("UPDATE event SET sale_opens_at = now() - interval '3 days', sale_closes_at = now() - interval '60 hours'");
+
+		demoData.load();
+
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM event WHERE sale_opens_at <= now() AND sale_closes_at > now()",
+				Integer.class)).isGreaterThanOrEqualTo(4);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM event WHERE sale_closes_at - sale_opens_at > interval '12 hours'",
+				Integer.class)).isZero();
 	}
 
 }

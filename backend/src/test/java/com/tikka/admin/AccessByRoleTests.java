@@ -28,7 +28,8 @@ class AccessByRoleTests extends ManagementApiTest {
 			new Endpoint("GET", "/api/organizer/events", null),
 			new Endpoint("GET", "/api/organizer/events/1", null),
 			new Endpoint("PUT", "/api/organizer/events/1", "{}"),
-			new Endpoint("POST", "/api/organizer/events/1/submit", null));
+			new Endpoint("POST", "/api/organizer/events/1/submit", null),
+			new Endpoint("POST", "/api/organizer/events/1/reopen", "{}"));
 
 	private static final List<Endpoint> ADMIN = List.of(
 			new Endpoint("GET", "/api/admin/events", null),

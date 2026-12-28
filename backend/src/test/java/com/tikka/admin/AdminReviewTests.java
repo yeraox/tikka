@@ -143,6 +143,31 @@ class AdminReviewTests extends ManagementApiTest {
 		assertThat(statusOf(ana, rejected)).isEqualTo("REJECTED");
 	}
 
+	// Phase 11, case 44
+	@Test
+	void anEventWhoseSaleShouldHaveOpenedAlreadyCannotBeApprovedButCanBeRejected() {
+		long id = inReview(ana, venue);
+		saleOpenedAt(id, Instant.now().minus(1, ChronoUnit.MINUTES));
+
+		MvcTestResult result = approve(id);
+
+		assertThat(result).hasStatus(409);
+		assertThat(code(result)).isEqualTo("SALE_DATE_IN_PAST");
+		assertThat(statusOf(ana, id)).isEqualTo("IN_REVIEW");
+		assertThat(post(boss, "/api/admin/events/{id}/reject", "{\"reason\": \"Too late\"}", id)).hasStatusOk();
+	}
+
+	// Phase 11, case 40
+	@Test
+	void theAdministratorSeesWhenTheSaleCloses() {
+		var body = validBody(venue);
+		long id = inReview(ana, body);
+
+		assertThat(text(get(boss, "/api/admin/events/{id}", id), "$.saleClosesAt")).isEqualTo(body.saleClosesAt().toString());
+		assertThat(this.<String>list(get(boss, "/api/admin/events"), "$[?(@.id == " + id + ")].saleClosesAt"))
+				.containsExactly(body.saleClosesAt().toString());
+	}
+
 	// ---------------------------------------------------------------- cases 32 to 34
 
 	@Test

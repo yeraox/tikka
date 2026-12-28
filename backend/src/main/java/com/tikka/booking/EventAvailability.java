@@ -30,8 +30,10 @@ public class EventAvailability {
 	private ZoneAvailability of(long eventId, EventZoneInfo zone) {
 		ZoneOccupancy.Taken taken = occupancy.of(eventId, zone.zoneId());
 		if (zone.seated()) {
-			int seats = catalog.seatCount(zone.zoneId());
-			return new ZoneAvailability(zone.zoneId(), seats, Math.max(0, seats - taken.seatIds().size()));
+			// What is taken comes for the whole event: only this zone's own seats count here.
+			List<Long> seats = catalog.seatIdsOfZone(zone.zoneId());
+			int free = (int) seats.stream().filter(seat -> !taken.seatIds().contains(seat)).count();
+			return new ZoneAvailability(zone.zoneId(), seats.size(), free);
 		}
 		int capacity = zone.capacity() != null ? zone.capacity() : 0;
 		return new ZoneAvailability(zone.zoneId(), capacity,

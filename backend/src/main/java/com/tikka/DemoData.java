@@ -3,6 +3,7 @@ package com.tikka;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
@@ -37,77 +38,117 @@ class DemoData {
 		account("buyer@tikka.test", "BUYER");
 		account("admin@tikka.test", "ADMIN");
 		if (jdbc.queryForObject("SELECT count(*) FROM venue", Integer.class) > 0) {
+			reopenSales();
 			return;
 		}
-
 		long theatre = venue("Teatro Aurora", "THEATRE");
-		long stalls = zone(theatre, "Platea", "SEATED");
-		long circle = zone(theatre, "Anfiteatro", "SEATED");
-		long boxes = zone(theatre, "Palcos", "SEATED");
-		seats(stalls, 12, 16);
-		seats(circle, 6, 18);
-		seats(boxes, 4, 6);
+		long[] frontStalls = sections(theatre, "Platea Delantera", 1, 3, 4, 12);
+		long[] rearStalls = sections(theatre, "Platea Trasera", 4, 5, 6, 9);
+		long[] circle = sections(theatre, "Anfiteatro", 9, 6, 5, 8);
+		long[] gallery = sections(theatre, "Galería", 15, 7, 4, 9);
 
 		long arena = venue("Pabellón Norte", "ARENA");
-		long east = zone(arena, "Lateral Este", "SEATED");
-		long west = zone(arena, "Lateral Oeste", "SEATED");
-		long arenaEnd = zone(arena, "Fondo", "SEATED");
+		long[] arenaLower = sections(arena, "Grada Baja", 101, 13, 9, 10);
+		long[] arenaUpper = sections(arena, "Grada Alta", 201, 17, 10, 13);
 		long arenaFloor = zone(arena, "Pista", "GENERAL");
-		seats(east, 20, 25);
-		seats(west, 14, 20);
-		seats(arenaEnd, 10, 18);
 
 		long stadium = venue("Estadio Municipal", "STADIUM");
-		long mainLower = zone(stadium, "Tribuna Baja", "SEATED");
-		long mainUpper = zone(stadium, "Tribuna Alta", "SEATED");
-		long oppositeLower = zone(stadium, "Preferencia Baja", "SEATED");
-		long oppositeUpper = zone(stadium, "Preferencia Alta", "SEATED");
-		long north = zone(stadium, "Fondo Norte", "SEATED");
-		long south = zone(stadium, "Fondo Sur", "SEATED");
+		long[] lower = sections(stadium, "Grada Baja", 101, 12, 6, 12);
+		long[] upper = sections(stadium, "Grada Alta", 201, 16, 7, 12);
 		long pitch = zone(stadium, "Césped", "GENERAL");
-		for (long section : new long[] { mainLower, mainUpper, oppositeLower, oppositeUpper, north, south }) {
-			seats(section, 8, 24);
-		}
 
 		long club = venue("Sala Faro", "CLUB");
+		long[] balcony = sections(club, "Balcón", 1, 11, 2, 6);
 		long clubFloor = zone(club, "Pista", "GENERAL");
 
-		long play = event(theatre, organizer, "El jardín de las luces", "THEATRE", 12, -5);
-		eventZone(play, stalls, "35.00", null);
-		eventZone(play, circle, "25.00", null);
-		eventZone(play, boxes, "60.00", null);
-		long dance = event(theatre, organizer, "Gala de danza contemporánea", "DANCE", 30, -1);
-		eventZone(dance, stalls, "40.00", null);
-		eventZone(dance, circle, "28.00", null);
-		long recital = event(theatre, organizer, "Recital de piano", "MUSIC", 40, 10);
-		eventZone(recital, stalls, "25.00", null);
-		eventZone(recital, circle, "18.00", null);
-		eventZone(recital, boxes, "45.00", null);
+		long valley = venue("Parque del Valle", "FESTIVAL");
+		long vip = zone(valley, "VIP", "GENERAL");
+		long general = zone(valley, "General", "GENERAL");
+		long families = zone(valley, "Familias", "GENERAL");
 
-		long concert = event(arena, organizer, "Noches de verano", "MUSIC", 25, -2);
-		eventZone(concert, east, "55.00", null);
-		eventZone(concert, west, "55.00", null);
-		eventZone(concert, arenaEnd, "45.00", null);
-		eventZone(concert, arenaFloor, "38.00", 3000);
-		long festival = event(arena, organizer, "Festival Electro Norte", "MUSIC", 60, 20);
-		eventZone(festival, east, "70.00", null);
-		eventZone(festival, west, "70.00", null);
-		eventZone(festival, arenaFloor, "49.00", 4000);
+		long round = venue("Plaza de la Luna", "ROUND_ARENA");
+		long[] roundLower = sections(round, "Grada Baja", 1, 12, 5, 10);
+		long[] roundUpper = sections(round, "Grada Alta", 13, 18, 8, 10);
 
-		long match = event(stadium, organizer, "Derbi de la ciudad", "SPORT", 18, -1);
-		eventZone(match, mainLower, "90.00", null);
-		eventZone(match, mainUpper, "70.00", null);
-		eventZone(match, oppositeLower, "75.00", null);
-		eventZone(match, oppositeUpper, "55.00", null);
-		eventZone(match, north, "40.00", null);
-		eventZone(match, south, "40.00", null);
-		long gala = event(stadium, organizer, "Gran gala benéfica", "OTHER", 90, 30);
-		eventZone(gala, mainLower, "120.00", null);
-		eventZone(gala, oppositeLower, "100.00", null);
+		long play = event(theatre, organizer, "El jardín de las luces", "THEATRE", 12, onSale(0));
+		prices(play, frontStalls, "58.00");
+		prices(play, rearStalls, "58.00");
+		prices(play, circle, "42.00");
+		prices(play, gallery, "28.00");
+
+		long dance = event(theatre, organizer, "Gala de danza contemporánea", "DANCE", 30, onSale(1));
+		prices(dance, frontStalls, "40.00");
+		prices(dance, rearStalls, "40.00");
+		prices(dance, circle, "28.00");
+
+		long recital = event(theatre, organizer, "Recital de piano", "MUSIC", 40, inDays(10));
+		prices(recital, frontStalls, "45.00");
+		prices(recital, rearStalls, "25.00");
+		prices(recital, circle, "18.00");
+
+		long concert = event(arena, organizer, "Noches de verano", "MUSIC", 25, onSale(2));
+		prices(concert, arenaLower, "55.00");
+		prices(concert, arenaUpper, "38.00");
+		eventZone(concert, arenaFloor, "45.00", 3000);
+
+		long electro = event(arena, organizer, "Festival Electro Norte", "MUSIC", 60, inDays(20));
+		prices(electro, arenaLower, "70.00");
+		eventZone(electro, arenaFloor, "49.00", 4000);
+
+		long match = event(stadium, organizer, "Derbi de la ciudad", "SPORT", 18, onSale(3));
+		ringPrices(match, lower, "90.00", "70.00");
+		ringPrices(match, upper, "70.00", "40.00");
+
+		long gala = event(stadium, organizer, "Gran gala benéfica", "OTHER", 90, inDays(30));
+		ringPrices(gala, lower, "120.00", "100.00");
 		eventZone(gala, pitch, "45.00", 5000);
 
-		long jazz = event(club, organizer, "Noche de jazz", "MUSIC", 8, -3);
-		eventZone(jazz, clubFloor, "22.00", 400);
+		long jazz = event(club, organizer, "Noche de jazz", "MUSIC", 8, onSale(4));
+		prices(jazz, balcony, "40.00");
+		eventZone(jazz, clubFloor, "22.00", 350);
+
+		long outdoors = event(valley, organizer, "Festival del Valle", "MUSIC", 45, onSale(5));
+		eventZone(outdoors, vip, "140.00", 500);
+		eventZone(outdoors, general, "65.00", 4000);
+		eventZone(outdoors, families, "40.00", 600);
+
+		long circus = event(round, organizer, "Noche de circo", "OTHER", 35, onSale(6));
+		prices(circus, roundLower, "60.00");
+		prices(circus, roundUpper, "40.00");
+
+		// Its sale is over with places left: the organizer can open it again.
+		long comedy = event(club, organizer, "Monólogos en la Sala Faro", "OTHER", 20, inDays(-2));
+		prices(comedy, balcony, "18.00");
+		eventZone(comedy, clubFloor, "12.00", 200);
+	}
+
+	/** Titles of the events the demo keeps on sale, in the order of {@link #onSale}. */
+	private static final List<String> ON_SALE = List.of("El jardín de las luces", "Gala de danza contemporánea",
+			"Noches de verano", "Derbi de la ciudad", "Noche de jazz", "Festival del Valle", "Noche de circo");
+
+	/** Sales last hours and the demo is started on any day: the ones that have closed are opened again. */
+	private void reopenSales() {
+		for (int i = 0; i < ON_SALE.size(); i++) {
+			Instant opening = onSale(i);
+			jdbc.update("""
+					UPDATE event SET sale_opens_at = ?, sale_closes_at = ?
+					WHERE name = ? AND status = 'APPROVED' AND sale_closes_at <= now() AND starts_at > now() + interval '13 hours'
+					  AND organizer_id = (SELECT id FROM account WHERE email = 'organizer@tikka.test')""",
+					Timestamp.from(opening), Timestamp.from(closing(opening)), ON_SALE.get(i));
+		}
+	}
+
+	/** Openings one hour apart, the last one just now: sales that are open and have hours left. */
+	private static Instant onSale(int position) {
+		return Instant.now().minus(position, ChronoUnit.HOURS).minus(1, ChronoUnit.MINUTES);
+	}
+
+	private static Instant inDays(int days) {
+		return Instant.now().plus(days, ChronoUnit.DAYS);
+	}
+
+	private static Instant closing(Instant opening) {
+		return opening.plus(12, ChronoUnit.HOURS);
 	}
 
 	private long account(String email, String role) {
@@ -126,6 +167,31 @@ class DemoData {
 				venue, name, type);
 	}
 
+	/** Numbered sections of a stand ("Grada Baja 101", "Grada Baja 102"...), each a zone with its own seats. */
+	private long[] sections(long venue, String stand, int first, int count, int rows, int perRow) {
+		long[] ids = new long[count];
+		for (int i = 0; i < count; i++) {
+			ids[i] = zone(venue, stand + " " + (first + i), "SEATED");
+			seats(ids[i], rows, perRow);
+		}
+		return ids;
+	}
+
+	private void prices(long event, long[] sections, String price) {
+		for (long section : sections) {
+			eventZone(event, section, price, null);
+		}
+	}
+
+	/** The sections along the sides cost more than those of the ends (an eighth of the ring on each side of its middle). */
+	private void ringPrices(long event, long[] ring, String side, String end) {
+		for (int i = 0; i < ring.length; i++) {
+			double turn = (i + 0.5) / ring.length;
+			boolean atAnEnd = turn < 0.125 || turn > 0.875 || Math.abs(turn - 0.5) < 0.125;
+			eventZone(event, ring[i], atAnEnd ? end : side, null);
+		}
+	}
+
 	/** Rows A, B, C... of {@code perRow} seats. In row A, seats 1 and 5 are accessible, each with the next seat as companion. */
 	private void seats(long zone, int rows, int perRow) {
 		for (int row = 0; row < rows; row++) {
@@ -141,13 +207,11 @@ class DemoData {
 				WHERE s.zone_id = ? AND s.row_label = 'A' AND s.number IN (1, 5)""", zone);
 	}
 
-	private long event(long venue, long organizer, String name, String category, int startsInDays, int saleOpensInDays) {
-		Instant now = Instant.now();
+	private long event(long venue, long organizer, String name, String category, int startsInDays, Instant saleOpensAt) {
 		return jdbc.queryForObject("""
-				INSERT INTO event (venue_id, organizer_id, name, starts_at, sale_opens_at, status, category)
-				VALUES (?, ?, ?, ?, ?, 'APPROVED', ?) RETURNING id""", Long.class, venue, organizer, name,
-				Timestamp.from(now.plus(startsInDays, ChronoUnit.DAYS)),
-				Timestamp.from(now.plus(saleOpensInDays, ChronoUnit.DAYS)), category);
+				INSERT INTO event (venue_id, organizer_id, name, starts_at, sale_opens_at, sale_closes_at, status, category)
+				VALUES (?, ?, ?, ?, ?, ?, 'APPROVED', ?) RETURNING id""", Long.class, venue, organizer, name,
+				Timestamp.from(inDays(startsInDays)), Timestamp.from(saleOpensAt), Timestamp.from(closing(saleOpensAt)), category);
 	}
 
 	private void eventZone(long event, long zone, String price, Integer capacity) {

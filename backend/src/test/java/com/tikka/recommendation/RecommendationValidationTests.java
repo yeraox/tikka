@@ -93,6 +93,13 @@ class RecommendationValidationTests extends RecommendationApiTest {
 				.isLenientlyEqualTo("{\"status\": 400, \"code\": \"VALIDATION_ERROR\"}");
 	}
 
+	/** Phase 11: a short text can write a number with two billion digits; it must be refused, not computed. */
+	@Test
+	void aBudgetInExponentNotationIsRefused() {
+		assertProblem(recommend(show.eventId(), "quantity=2&budget=1e2147483647"), 400, "VALIDATION_ERROR");
+		assertProblem(recommend(show.eventId(), "quantity=2&budget=1e3"), 400, "VALIDATION_ERROR");
+	}
+
 	// ---------------------------------------------------------------- case 32
 
 	@Test

@@ -64,8 +64,11 @@ class CheckoutSessionExpiryTests extends BookingApiTest {
 	// Case 23
 	@Test
 	void whenTheSessionExpiresTheGeneralPlacesReturnAndANewSessionCanBeOpened() {
-		Instant oldEnd = expiresAt(checkout(ana, party.eventId()));
-		assertThat(reserve(ana, party.eventId(), quantityBody(party.zoneId(), 3))).hasStatus(201);
+		checkout(ana, party.eventId());
+		MvcTestResult created = reserve(ana, party.eventId(), quantityBody(party.zoneId(), 3));
+		assertThat(created).hasStatus(201);
+		// The end of the session it was really made in: on a slow machine the first one may have expired by now.
+		Instant oldEnd = expiresAt(created);
 		assertThat(availablePlaces(party.eventId(), party.zoneId())).isEqualTo(7);
 
 		waitUntilAfter(oldEnd, CLEARLY_EXPIRED);

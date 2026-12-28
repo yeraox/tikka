@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class ZoneOccupancy {
 
-	/** Seats held or sold, and the places held and sold in a general zone. */
+	/** Seats held or sold in the whole event, not just in the zone, and the places held and sold in a general zone. */
 	public record Taken(Set<Long> seatIds, int heldPlaces, int soldPlaces) {
 	}
 

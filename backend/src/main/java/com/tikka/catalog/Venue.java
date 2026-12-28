@@ -14,6 +14,8 @@ class Venue {
 
 	private String name;
 
+	private String type;
+
 	protected Venue() {
 	}
 
@@ -23,6 +25,10 @@ class Venue {
 
 	String getName() {
 		return name;
+	}
+
+	String getType() {
+		return type;
 	}
 
 }

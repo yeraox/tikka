@@ -5,6 +5,7 @@ import java.util.Set;
 
 import com.tikka.ApiException;
 import com.tikka.catalog.CatalogLookup;
+import com.tikka.catalog.SaleCalendar;
 import com.tikka.catalog.CatalogLookup.EventDetail;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -17,19 +18,19 @@ class EventReview {
 
 	static final Set<String> STATUSES = Set.of("DRAFT", "IN_REVIEW", "REJECTED", "APPROVED");
 
-	/** One lock for every approval: they compare an event with all the others, so they take turns. */
-	private static final long APPROVAL_LOCK = 7_000_001L;
-
 	private final JdbcClient jdbc;
 
 	private final TransactionTemplate tx;
 
 	private final CatalogLookup catalog;
 
-	EventReview(JdbcClient jdbc, TransactionTemplate tx, CatalogLookup catalog) {
+	private final SaleCalendar calendar;
+
+	EventReview(JdbcClient jdbc, TransactionTemplate tx, CatalogLookup catalog, SaleCalendar calendar) {
 		this.jdbc = jdbc;
 		this.tx = tx;
 		this.catalog = catalog;
+		this.calendar = calendar;
 	}
 
 	List<EventDetail> withStatus(String status) {
@@ -43,17 +44,10 @@ class EventReview {
 
 	EventDetail approve(long id) {
 		tx.executeWithoutResult(status -> {
-			jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(?)) locked").param(APPROVAL_LOCK).query(Integer.class).single();
+			calendar.lockOpenings();
 			EventDetail event = lockedInReview(id);
-			Long conflict = jdbc.sql("""
-					SELECT id FROM event
-					WHERE status = 'APPROVED' AND id <> ?
-					  AND abs(extract(epoch FROM (sale_opens_at - ?))) < 3600
-					ORDER BY id LIMIT 1""")
-					.params(id, java.sql.Timestamp.from(event.saleOpensAt())).query(Long.class).optional().orElse(null);
-			if (conflict != null) {
-				throw new ApiException(HttpStatus.CONFLICT, "SALE_OPENING_TOO_CLOSE", "conflictingEventId", conflict);
-			}
+			calendar.requireFuture(event.saleOpensAt());
+			calendar.requireApart(id, event.saleOpensAt());
 			jdbc.sql("UPDATE event SET status = 'APPROVED', rejection_reason = NULL WHERE id = ?").param(id).update();
 		});
 		return find(id);

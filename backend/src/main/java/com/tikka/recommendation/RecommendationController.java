@@ -66,9 +66,13 @@ class RecommendationController {
 		throw invalid();
 	}
 
+	/** A plain amount. Exponents are refused: "1e999999999" is short to send and enormous to compute. */
+	private static final java.util.regex.Pattern AMOUNT = java.util.regex.Pattern.compile("\\d{1,8}(\\.\\d{1,8})?");
+
 	private static BigDecimal positive(String text) {
 		try {
-			BigDecimal value = new BigDecimal(text.trim());
+			String amount = text.trim();
+			BigDecimal value = AMOUNT.matcher(amount).matches() ? new BigDecimal(amount) : BigDecimal.ZERO;
 			if (value.signum() > 0) {
 				return value.setScale(Math.max(value.scale(), 2), RoundingMode.UNNECESSARY);
 			}

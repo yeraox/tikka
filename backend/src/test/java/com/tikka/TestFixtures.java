@@ -33,11 +33,28 @@ public class TestFixtures {
 				Long.class, venueId, name, type);
 	}
 
+	/** Its sale closes when it starts (or an hour after the opening, for an event that started before it). */
 	public long event(long venueId, String name, String status, Instant startsAt, Instant saleOpensAt) {
+		Instant closes = startsAt.isAfter(saleOpensAt) ? startsAt : saleOpensAt.plus(1, ChronoUnit.HOURS);
+		return event(venueId, name, status, startsAt, saleOpensAt, closes);
+	}
+
+	public long event(long venueId, String name, String status, Instant startsAt, Instant saleOpensAt, Instant saleClosesAt) {
 		return jdbc.queryForObject("""
-				INSERT INTO event (venue_id, organizer_id, name, starts_at, sale_opens_at, status)
-				VALUES (?, ?, ?, ?, ?, ?) RETURNING id""", Long.class,
-				venueId, organizer(), name, Timestamp.from(startsAt), Timestamp.from(saleOpensAt), status);
+				INSERT INTO event (venue_id, organizer_id, name, starts_at, sale_opens_at, sale_closes_at, status)
+				VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id""", Long.class, venueId, organizer(), name,
+				Timestamp.from(startsAt), Timestamp.from(saleOpensAt), Timestamp.from(saleClosesAt), status);
+	}
+
+	/** Arranges the clock: moves the current sale window of an event. */
+	public void saleWindow(long eventId, Instant opensAt, Instant closesAt) {
+		jdbc.update("UPDATE event SET sale_opens_at = ?, sale_closes_at = ? WHERE id = ?", Timestamp.from(opensAt),
+				Timestamp.from(closesAt), eventId);
+	}
+
+	/** Makes an existing account the organizer of an event. */
+	public void organizedBy(long eventId, long accountId) {
+		jdbc.update("UPDATE event SET organizer_id = ? WHERE id = ?", accountId, eventId);
 	}
 
 	/** An approved event that starts in {@code daysFromNow} days, with sales already open. */

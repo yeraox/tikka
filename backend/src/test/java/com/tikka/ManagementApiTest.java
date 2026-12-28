@@ -43,37 +43,45 @@ public abstract class ManagementApiTest extends IntegrationTest {
 
 	}
 
-	/** The body to create or edit an event. A null field is left out of the JSON. */
-	public record EventBody(Long venueId, String name, Instant startsAt, Instant saleOpensAt, Integer purchaseLimit,
-			List<Zone> zones, String category) {
+	/**
+	 * The body to create or edit an event. A null field is left out of the JSON. Without a closing of its own, the
+	 * sale lasts two hours.
+	 */
+	public record EventBody(Long venueId, String name, Instant startsAt, Instant saleOpensAt, Instant saleClosesAt,
+			Integer purchaseLimit, List<Zone> zones, String category) {
 
 		public EventBody(Long venueId, String name, Instant startsAt, Instant saleOpensAt, Integer purchaseLimit,
 				List<Zone> zones) {
-			this(venueId, name, startsAt, saleOpensAt, purchaseLimit, zones, null);
+			this(venueId, name, startsAt, saleOpensAt, saleOpensAt.plus(2, ChronoUnit.HOURS), purchaseLimit, zones, null);
 		}
 
 		public EventBody withVenue(long id) {
-			return new EventBody(id, name, startsAt, saleOpensAt, purchaseLimit, zones, category);
+			return new EventBody(id, name, startsAt, saleOpensAt, saleClosesAt, purchaseLimit, zones, category);
 		}
 
 		public EventBody withName(String value) {
-			return new EventBody(venueId, value, startsAt, saleOpensAt, purchaseLimit, zones, category);
+			return new EventBody(venueId, value, startsAt, saleOpensAt, saleClosesAt, purchaseLimit, zones, category);
 		}
 
 		public EventBody withStartsAt(Instant value) {
-			return new EventBody(venueId, name, value, saleOpensAt, purchaseLimit, zones, category);
+			return new EventBody(venueId, name, value, saleOpensAt, saleClosesAt, purchaseLimit, zones, category);
 		}
 
+		/** Moves the whole sale: it keeps lasting two hours. */
 		public EventBody withSaleOpensAt(Instant value) {
-			return new EventBody(venueId, name, startsAt, value, purchaseLimit, zones, category);
+			return withSale(value, value == null ? saleClosesAt : value.plus(2, ChronoUnit.HOURS));
+		}
+
+		public EventBody withSale(Instant opensAt, Instant closesAt) {
+			return new EventBody(venueId, name, startsAt, opensAt, closesAt, purchaseLimit, zones, category);
 		}
 
 		public EventBody withLimit(Integer value) {
-			return new EventBody(venueId, name, startsAt, saleOpensAt, value, zones, category);
+			return new EventBody(venueId, name, startsAt, saleOpensAt, saleClosesAt, value, zones, category);
 		}
 
 		public EventBody withZones(List<Zone> value) {
-			return new EventBody(venueId, name, startsAt, saleOpensAt, purchaseLimit, value, category);
+			return new EventBody(venueId, name, startsAt, saleOpensAt, saleClosesAt, purchaseLimit, value, category);
 		}
 
 		public EventBody withZones(Zone... value) {
@@ -81,7 +89,7 @@ public abstract class ManagementApiTest extends IntegrationTest {
 		}
 
 		public EventBody withCategory(String value) {
-			return new EventBody(venueId, name, startsAt, saleOpensAt, purchaseLimit, zones, value);
+			return new EventBody(venueId, name, startsAt, saleOpensAt, saleClosesAt, purchaseLimit, zones, value);
 		}
 
 		public String json() {
@@ -97,6 +105,9 @@ public abstract class ManagementApiTest extends IntegrationTest {
 			}
 			if (saleOpensAt != null) {
 				fields.add("\"saleOpensAt\": \"" + saleOpensAt + "\"");
+			}
+			if (saleClosesAt != null) {
+				fields.add("\"saleClosesAt\": \"" + saleClosesAt + "\"");
 			}
 			if (purchaseLimit != null) {
 				fields.add("\"purchaseLimit\": " + purchaseLimit);
@@ -218,9 +229,9 @@ public abstract class ManagementApiTest extends IntegrationTest {
 		return id;
 	}
 
-	/** Arranges the clock: the sale of the event opened (or opens) at that moment. */
+	/** Arranges the clock: the sale of the event opened (or opens) at that moment, for two hours. */
 	protected void saleOpenedAt(long eventId, Instant moment) {
-		jdbc.update("UPDATE event SET sale_opens_at = ? WHERE id = ?", java.sql.Timestamp.from(moment), eventId);
+		fixtures.saleWindow(eventId, moment, moment.plus(2, ChronoUnit.HOURS));
 	}
 
 	protected String statusOf(Person organizer, long eventId) {

@@ -72,6 +72,11 @@ class RedisReservations implements HoldsRestorer {
 				String.valueOf(duration.toMillis()))));
 	}
 
+	/** Ends the purchase session, unless the account holds a reservation in the event. */
+	void leave(long account, long event) {
+		run("leave", List.of(String.valueOf(account), String.valueOf(event)));
+	}
+
 	Answer extend(String reservationId, long account, Duration extension) {
 		return answer(run("extend", List.of(reservationId, String.valueOf(account), String.valueOf(extension.toMillis()))));
 	}

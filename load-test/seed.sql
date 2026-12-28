@@ -28,11 +28,11 @@ BEGIN
     INSERT INTO seat (zone_id, row_label, number, x, y)
     SELECT stalls, chr(64 + r), n, n * 12.0, 10 + r * 14.0
     FROM generate_series(1, 20) r, generate_series(1, 25) n;
-    INSERT INTO event (venue_id, organizer_id, name, starts_at, sale_opens_at, status, purchase_limit)
-    VALUES (v, organizer, 'Carga A', now() + interval '30 days', now() - interval '1 day', 'APPROVED', 4)
+    INSERT INTO event (venue_id, organizer_id, name, starts_at, sale_opens_at, sale_closes_at, status, purchase_limit)
+    VALUES (v, organizer, 'Carga A', now() + interval '30 days', now() - interval '1 day', now() + interval '1 day', 'APPROVED', 4)
     RETURNING id INTO a;
-    INSERT INTO event (venue_id, organizer_id, name, starts_at, sale_opens_at, status, purchase_limit)
-    VALUES (v, organizer, 'Carga B', now() + interval '31 days', now() - interval '1 day', 'APPROVED', 4)
+    INSERT INTO event (venue_id, organizer_id, name, starts_at, sale_opens_at, sale_closes_at, status, purchase_limit)
+    VALUES (v, organizer, 'Carga B', now() + interval '31 days', now() - interval '1 day', now() + interval '1 day', 'APPROVED', 4)
     RETURNING id INTO b;
     INSERT INTO event_zone (event_id, zone_id, price, capacity) VALUES (a, stalls, 55.00, NULL);
     INSERT INTO event_zone (event_id, zone_id, price, capacity) VALUES (b, floor_zone, 38.00, 200);
