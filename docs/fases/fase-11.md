@@ -1,6 +1,6 @@
 # Fase 11 · Revisión de la v1
 
-**Estado:** cinco pasadas hechas y todo lo encontrado, arreglado. Falta la revisión visual del usuario en local.
+**Estado:** seis pasadas hechas. En curso, la séptima: [lo siguiente a hacer](#séptima-pasada-lo-siguiente-a-hacer).
 
 Revisión de todo lo que se ve en la app con los datos de demo: fallos, permisos por rol, navegación y personalidad de las pantallas. La antigua fase 11 (cierre de la v1) pasa a ser la 12, y las siguientes se desplazan también una posición.
 
@@ -425,6 +425,34 @@ Cambian porque ha cambiado la regla que comprobaban:
 - **PIT:** cambio de fecha 45 de 52 (87 %) y devoluciones 5 de 7. Lo que sobrevive en las devoluciones es el aviso en directo al comprador. En el cambio de fecha destapó dos casos sin test, el aforo cuando Redis ha perdido los datos y el cambio a la vez que la cancelación: son los casos 162 y 163, que ya fallan si se quita cualquiera de las dos protecciones. De paso, el aforo lleno respondía con el código equivocado: ahora es `ZONE_FULL`. `OrderService` y `ReservationService` 105 de 134 (78 %; 87 % de lo que ejecuta el grupo de tests lanzado): casi todo lo que sobrevive son avisos en directo, límites de intentos, salidas de compra y pagos sin respuesta, que prueban clases no incluidas en ese grupo. Destapó un tercer caso sin test, la misma tarjeta pagando a la vez en dos fechas: caso 161 (con el candado roto a propósito lo detecta 2 de cada 40 veces, porque depende de que las peticiones coincidan; con el código real, 0 fallos en 90).
 - **Navegador** (320, 390 y 1.280 px, sin desbordes): compra, cambio de fecha, impresión, plano sin abrir, petición de cambios y su aceptación, cancelación con devolución y panel de control.
 
+## Séptima pasada: lo siguiente a hacer
+
+Pedido por el usuario el 29-12-2026, en este orden.
+
+### 1. Correcciones
+
+- [ ] **Orientación de las butacas.** En «Mis entradas», al ver dónde te sientas, las butacas no están orientadas hacia el escenario como en el recinto real. Arreglarlo y revisar si se repite en las demás pantallas con asientos. *Empezado:* cambiados el dibujo de la butaca, el giro de las filas, el lado del escenario y el estadio tumbado; falta comprobarlo en el navegador.
+- [ ] **Formulario de crear evento.** Poner el mapa a la derecha para no tener que bajar tanto. En general, aprovechar mejor el espacio: ninguna página con columnas vacías.
+- [ ] **Calendario propio de los eventos.** Falta en el formulario de reapertura de venta. *Empezado:* solo los tests.
+- [ ] **Ingresos.** Texto del usuario: «Como organizador que me importa ver los ingresos? solo quiero ver como funciona todo». *Por aclarar:* el test ya escrito los quita del panel del administrador y los mantiene en el del organizador. Hay que confirmar a quién se le quitan antes de programarlo; si es al organizador, afecta a los casos 48 y 159.
+
+### 2. Repaso de diseño
+
+Después de las correcciones, con las skills `impeccable` y `unslop-ui`, respetando `DESIGN.md`, y en **todas** las pantallas, componentes y elementos, sin excepciones:
+
+- [ ] Critique, elemento por elemento.
+- [ ] Lista de lo que cambiaría `unslop-ui`: textos, iconos, tokens y jerarquía.
+- [ ] Adapt, sobre todo sin cortes en móvil.
+- [ ] Harden: errores, datos inválidos, vacíos y concurrencia.
+- [ ] Audit y polish, para cerrar la fase.
+
+### Tests en rojo (29-12-2026)
+
+Web: 313 en verde y 4 en rojo.
+
+- `SeatsAndSales.test.tsx` (casos 164 a 170): fallan los tres del calendario (167 y 168) y del panel del administrador (169 y 170), que aún no tienen código.
+- `BuyerPages.test.tsx`, caso 156: exige que una sección lateral gire como mucho 90°, y con la nueva orientación la 101 de la arena gira 105°. Decidir si se corrige el giro o si ha cambiado la regla; no se toca el test sin avisar al usuario.
+
 ## Para retomar
 
 1. **Node 22.22 o superior** (Vitest no arranca con Node 20).
@@ -434,19 +462,17 @@ Cambian porque ha cambiado la regla que comprobaban:
 
 Queda por hacer antes de cerrar:
 
-- [ ] Revisión visual del usuario de la sexta pasada.
+- [ ] La [séptima pasada](#séptima-pasada-lo-siguiente-a-hacer).
+- [ ] Revisión visual del usuario.
 
 ## Git recomendado
 
-La sexta pasada, por capas:
+La sexta pasada ya tiene sus commits. Lo pendiente de la séptima (el segundo commit deja 4 tests en rojo, ver arriba):
 
 ```bash
-git add backend load-test
-git commit -m "feat: add event dates, change requests, cancellations, venue calendar and admin panel"
+git add docs/fases/fase-11.md docs/fases/README.md
+git commit -m "docs(phase-11): record the seventh pass as the next steps"
 
-git add frontend
-git commit -m "feat(frontend): add home, profile, date changes, turned seat maps and the admin and organizer pages"
-
-git add docs DESIGN.md GLOSSARY.md PRODUCT.md
-git commit -m "docs(phase-11): record the v1 list of fixes and improvements"
+git add frontend/src/features/seats frontend/src/lib/venuePlans.ts frontend/src/styles/pages.css frontend/src/pages/phase11/SeatsAndSales.test.tsx
+git commit -m "feat(frontend): turn the seats to face the stage as in the venue"
 ```

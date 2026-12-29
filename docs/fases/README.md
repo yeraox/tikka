@@ -19,7 +19,7 @@ Control general del proyecto. Lee la descripción de cada fase antes de empezarl
 - [x] [8. Organizador y administrador](#8-organizador-y-administrador)
 - [x] [9. Prueba de carga](#9-prueba-de-carga)
 - [x] [10. Frontend](#10-frontend) · MVP de la interfaz
-- [ ] [11. Revisión y mejoras de la v1](#11-revisión-y-mejoras-de-la-v1) · falta la revisión del usuario
+- [ ] [11. Revisión y mejoras de la v1](#11-revisión-y-mejoras-de-la-v1) · en curso la [séptima pasada](fase-11.md#séptima-pasada-lo-siguiente-a-hacer)
 - [ ] [12. Cierre de la v1](#12-cierre-de-la-v1)
 
 **Después de la v1**
