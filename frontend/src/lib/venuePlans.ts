@@ -15,6 +15,8 @@ export interface Section {
   code?: string
   points: Point[]
   label: Point
+  /** Where its rows look: straight to its inner edge, as the seats of a real stand do. */
+  look: Point
   /** The part of the section to fill when that share of it (0 to 1) is free. */
   level: (share: number) => Point[]
 }
@@ -54,12 +56,22 @@ function band(ring: Ring, from: number, to: number, inner: number, outer: number
   return [...angles.map((t) => ringPoint(ring, t, outer)), ...angles.toReversed().map((t) => ringPoint(ring, t, inner))]
 }
 
+/** Straight ahead from the rows that run along the inner edge of a band. */
+function lookOf(ring: Ring, from: number, to: number, inner: number, outer: number): Point {
+  const [a, b] = [ringPoint(ring, from, inner), ringPoint(ring, to, inner)]
+  const [near, far] = [ringPoint(ring, (from + to) / 2, inner), ringPoint(ring, (from + to) / 2, outer)]
+  const across: Point = [a[1] - b[1], b[0] - a[0]]
+  const inwards = across[0] * (near[0] - far[0]) + across[1] * (near[1] - far[1]) > 0 ? 1 : -1
+  return [across[0] * inwards, across[1] * inwards]
+}
+
 function bandSection(ring: Ring, name: string, from: number, to: number, inner: number, outer: number, code?: string): Section {
   return {
     name,
     code,
     points: band(ring, from, to, inner, outer),
     label: ringPoint(ring, (from + to) / 2, (inner + outer) / 2),
+    look: lookOf(ring, from, to, inner, outer),
     level: (share) => band(ring, from, to, inner, inner + (outer - inner) * share),
   }
 }
@@ -94,7 +106,7 @@ function floor(name: string, x1: number, y1: number, x2: number, y2: number, rad
     })
     return [[x1, top], [x2, top], ...corner(x2 - r, 0), ...corner(x1 + r, HALF_PI)]
   }
-  return { name, points: shape(y1), label: [(x1 + x2) / 2, (y1 + y2) / 2], level: (share) => shape(y2 - (y2 - y1) * share) }
+  return { name, points: shape(y1), label: [(x1 + x2) / 2, (y1 + y2) / 2], look: [0, -1], level: (share) => shape(y2 - (y2 - y1) * share) }
 }
 
 /** In a match the floor is the pitch: nobody stands on it (VenueRules in the backend). */
@@ -199,16 +211,16 @@ const TEMPLATES: Record<VenueType, (names: string[], category?: Category) => Pla
   STADIUM: stadium, ARENA: arena, ROUND_ARENA: roundArena, THEATRE: theatre, CLUB: club, FESTIVAL: festival,
 }
 
-/** Swaps the axes: the stadium is upright on phones, so its sections are big enough to tap, and lies down on wide screens. */
+/** A quarter turn: the stadium is upright on phones, so its sections are big enough to tap, and lies down on wide screens. */
 function lying(plan: Plan): Plan {
-  const swap = ([x, y]: Point): Point => [y, x]
+  const turned = ([x, y]: Point): Point => [y, plan.width - x]
   return {
     ...plan,
     width: plan.height,
     height: plan.width,
-    decor: plan.decor.map(({ kind, box: [x, y, w, h] }) => ({ kind, box: [y, x, h, w] })),
+    decor: plan.decor.map(({ kind, box: [x, y, w, h] }) => ({ kind, box: [y, plan.width - x - w, h, w] })),
     sections: plan.sections.map((s) => ({
-      ...s, points: s.points.map(swap), label: swap(s.label), level: (share) => s.level(share).map(swap),
+      ...s, points: s.points.map(turned), label: turned(s.label), look: [s.look[1], -s.look[0]], level: (share) => s.level(share).map(turned),
     })),
   }
 }
@@ -228,17 +240,26 @@ export function facingOf(plan: Plan): Facing {
   return kinds.includes('pitch') ? 'pitch' : kinds.includes('ring') ? 'floor' : 'stage'
 }
 
+const degreesOf = ([x, y]: Point) => (Math.atan2(x, -y) * 180) / Math.PI
+
 /**
- * How much the seats of a section turn to look at the stage on the same plan, in degrees clockwise: 0 has it above,
- * 90 on the right. In steps of 15, so that the rows stay readable.
+ * How much the rows of a section turn to be as in the venue, in degrees clockwise: 0 looks up on the plan, 90 to the
+ * right. In steps of 15, so that the rows stay readable.
  */
 export function turnOf(plan: Plan, sectionName: string): number {
+  const section = plan.sections.find((s) => s.name === sectionName)
+  return section ? Math.round(degreesOf(section.look) / 15) * 15 || 0 : 0
+}
+
+/** Where the stage is for who sits in a section: 0 straight ahead, -1 all to the left, 1 all to the right. */
+export function stageSideOf(plan: Plan, sectionName: string): number {
   const section = plan.sections.find((s) => s.name === sectionName)
   const target = plan.decor.find((d) => d.kind !== 'bars')
   if (!section || !target) return 0
   const [x, y, w, h] = target.box
-  const degrees = (Math.atan2(x + w / 2 - section.label[0], section.label[1] - (y + h / 2)) * 180) / Math.PI
-  return Math.round(degrees / 15) * 15 || 0
+  const angle = degreesOf([x + w / 2 - section.label[0], y + h / 2 - section.label[1]]) - degreesOf(section.look)
+  const aside = ((angle + 540) % 360) - 180
+  return Math.abs(aside) >= 90 ? Math.sign(aside) : Math.sin((aside * Math.PI) / 180)
 }
 
 /** Where the button of a section goes, in percent of the plan box, and the clip-path that gives it its shape. */

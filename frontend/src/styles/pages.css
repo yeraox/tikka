@@ -199,9 +199,12 @@ a.event-card:hover .event-card__cover img { scale: 1.04; }
   border-radius: var(--r-lg);
 }
 .seat-map__stage {
-  justify-self: center;
+  --width: min(46%, 300px);
+  justify-self: start;
   align-self: center;
-  width: min(70%, 360px);
+  width: var(--width);
+  /* --side goes from 0, all to the left of the rows, to 1, all to the right. */
+  margin-left: calc((100% - var(--width)) * var(--side, 0.5));
   padding: var(--s1);
   border-radius: 0 0 50% 50% / 0 0 100% 100%;
   background: var(--surface-sunk);
@@ -237,6 +240,11 @@ a.event-card:hover .event-card__cover img { scale: 1.04; }
 .seat-glyph__shape { fill: none; stroke: var(--ink-2); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
 .seat-glyph--taken .seat-glyph__shape { fill: var(--taken); stroke: var(--taken); }
 .seat-glyph--selected .seat-glyph__shape { fill: var(--selected); stroke: var(--selected); }
+/* The back is what says where the seat looks: always full. */
+.seat-glyph__back { fill: var(--ink-2); }
+.seat-glyph--accessible .seat-glyph__back { fill: var(--teal); }
+.seat-glyph--companion .seat-glyph__back { fill: var(--indigo); }
+.seat-glyph__upright { transform-box: view-box; transform-origin: 12px 9.1px; rotate: calc(-1 * var(--turn, 0deg)); }
 .seat-glyph__plate { fill: var(--brass); }
 .seat-glyph--accessible .seat-glyph__shape { stroke: var(--teal); }
 .seat-glyph__mark { fill: none; stroke: var(--teal); stroke-width: 1.8; stroke-linecap: round; }
@@ -610,12 +618,8 @@ a.event-card:hover .event-card__cover img { scale: 1.04; }
 a.chip { text-decoration: none; }
 
 .seat__number { font-size: 0.6875rem; line-height: 1; font-variant-numeric: tabular-nums; }
-.zone-seats { display: grid; gap: var(--s3); }
-.zone-seats > .mini-plan { justify-self: end; }
-@media (min-width: 900px) {
-  .zone-seats { position: relative; }
-  .zone-seats > .mini-plan { position: absolute; top: var(--s3); right: var(--s3); z-index: 1; }
-}
+.zone-seats { display: grid; gap: var(--s3); min-width: 0; }
+.zone-seats__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); }
 
 /* ---------- Buyer (phase 11) ---------- */
 .home { display: grid; gap: var(--s6); }

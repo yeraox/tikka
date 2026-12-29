@@ -32,12 +32,12 @@ function boxOf(rows: Seat[][], turn: number) {
 }
 
 /**
- * One zone at a time, by rows, with an aisle wherever the block of the row changes. The rows turn as much as the section
- * does to look at the stage, but letters and numbers stay upright. Every seat is a real button with a full accessible name,
+ * One zone at a time, by rows, with an aisle wherever the block of the row changes. The rows turn as
+ * those of the section in the venue, with the stage on the side where it is, but letters and numbers stay upright. Every seat is a real button with a full accessible name,
  * so the map works with a keyboard and a screen reader; without `onToggle` it is only to look at.
  */
-export function SeatMap({ zoneName, seats, selected, recommended = [], facing, turn = 0, onToggle }: {
-  zoneName: string; facing?: string; turn?: number; seats: Seat[]; selected: number[]; recommended?: number[]; onToggle?: (seat: Seat) => void
+export function SeatMap({ zoneName, seats, selected, recommended = [], facing, turn = 0, stageSide = 0, onToggle }: {
+  zoneName: string; facing?: string; turn?: number; stageSide?: number; seats: Seat[]; selected: number[]; recommended?: number[]; onToggle?: (seat: Seat) => void
 }) {
   const { t } = useI18n()
   const companionIds = new Set(seats.map((s) => s.companionSeatId).filter((id): id is number => id !== null))
@@ -56,7 +56,7 @@ export function SeatMap({ zoneName, seats, selected, recommended = [], facing, t
     <div ref={map} className="seat-map" role="group" aria-label={t('seats.mapOf', { zone: zoneName })} style={{ '--turn': `${turn}deg` } as CSSProperties}>
       <div className="seat-map__box" style={box.outer}>
         <div className="seat-map__turn" style={{ width: box.width, height: box.height, gridTemplateRows: `${box.stage}px` }}>
-          <div className="seat-map__stage" aria-hidden="true"><span className="upright">{facing ?? t('seats.stage')}</span></div>
+          <div className="seat-map__stage" style={{ '--side': (1 + stageSide) / 2 } as CSSProperties} aria-hidden="true"><span className="upright">{facing ?? t('seats.stage')}</span></div>
           {[...rows].map(([row, rowSeats]) => (
             <div key={row} className="seat-row">
               <span className="seat-row__label upright" aria-hidden="true">{row}</span>
@@ -71,7 +71,7 @@ export function SeatMap({ zoneName, seats, selected, recommended = [], facing, t
                 ].filter(Boolean).join(', ')
                 const name = t('seats.seatName', { zone: zoneName, row: seat.row, number: seat.number, state })
                 const className = `seat ${index > 0 && seat.block !== rowSeats[index - 1].block ? 'seat--after-aisle' : ''}`
-                const drawing = <><SeatGlyph look={look} size={25} /><span className="seat__number upright" aria-hidden="true">{seat.number}</span></>
+                const drawing = <><SeatGlyph look={look} size={26} /><span className="seat__number upright" aria-hidden="true">{seat.number}</span></>
                 return onToggle ? (
                   <button key={seat.id} type="button" className={className} aria-pressed={isSelected} disabled={seat.status !== 'FREE' && !isSelected}
                     aria-label={name} onClick={() => onToggle(seat)}>{drawing}</button>
