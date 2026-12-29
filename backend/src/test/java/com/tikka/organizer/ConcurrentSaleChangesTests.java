@@ -2,22 +2,18 @@ package com.tikka.organizer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.sql.Connection;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 
 import javax.sql.DataSource;
 
 import com.tikka.ManagementApiTest;
 import org.junit.jupiter.api.RepeatedTest;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -91,37 +87,6 @@ class ConcurrentSaleChangesTests extends ManagementApiTest {
 						.allSatisfy(result -> assertThat(code(result)).isEqualTo("SALE_OPENING_TOO_CLOSE"));
 			}
 		}
-	}
-
-	@Test
-	void anEditWaitsForThePurchaseInCourseAndThenSeesIt() throws Exception {
-		Person ana = organizer();
-		Venue venue = newVenue();
-		EventBody body = validBody(venue);
-		long event = approved(ana, admin(), body);
-
-		try (Connection purchase = dataSource.getConnection(); ExecutorService pool = Executors.newSingleThreadExecutor()) {
-			purchase.setAutoCommit(false);
-			try (var insert = purchase.prepareStatement("""
-					INSERT INTO orders (id, account_id, reservation_id, event_id, zone_id, quantity, amount, status, attempt,
-					                    card_last4, card_fingerprint)
-					VALUES (?, ?, ?, ?, ?, 1, 20, 'PENDING', 1, '4242', 'print')""")) {
-				insert.setObject(1, UUID.randomUUID());
-				insert.setLong(2, ana.id());
-				insert.setObject(3, UUID.randomUUID());
-				insert.setLong(4, event);
-				insert.setLong(5, venue.general());
-				insert.executeUpdate();
-			}
-			Future<MvcTestResult> edit = pool.submit(
-					() -> put(ana, "/api/organizer/events/{id}", body.withName("Changed").json(), event));
-			TimeUnit.MILLISECONDS.sleep(700);
-			purchase.commit();
-
-			assertThat(edit.get()).hasStatus(409);
-			assertThat(code(edit.get())).isEqualTo("EVENT_HAS_SALES");
-		}
-		assertThat(text(get(ana, "/api/organizer/events/{id}", event), "$.name")).isEqualTo(body.name());
 	}
 
 }

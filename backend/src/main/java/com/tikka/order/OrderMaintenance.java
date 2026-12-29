@@ -38,7 +38,7 @@ class OrderMaintenance implements BoughtTickets, StateRecovery {
 	public int placesOf(long accountId, long eventId) {
 		return jdbc.sql("""
 				SELECT COALESCE(SUM(quantity), 0) FROM orders
-				WHERE account_id = ? AND event_id = ? AND status IN ('PENDING', 'PAID')""")
+				WHERE account_id = ? AND series_id = (SELECT series_id FROM event WHERE id = ?) AND status IN ('PENDING', 'PAID')""")
 				.param(accountId).param(eventId).query(Integer.class).single();
 	}
 

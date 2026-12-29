@@ -40,6 +40,19 @@ class DemoDataTests extends IntegrationTest {
 	// Phase 5, case 31. The demo data is the one place where the result is checked in the database:
 	// there is no API that lists the seats of every zone.
 
+	// Phase 11, case 126: something to try the change of date with. Every function has the prices of the first one.
+	@Test
+	void theDemoHasAnEventWithSeveralDatesAllWithTheSameZones() {
+		demoData.load();
+
+		var zones = jdbc.queryForList("""
+				SELECT count(z.zone_id) FROM event e LEFT JOIN event_zone z ON z.event_id = e.id
+				WHERE e.name = 'El jardín de las luces' GROUP BY e.id""", Integer.class);
+
+		assertThat(zones).hasSize(3).doesNotContain(0);
+		assertThat(zones.stream().distinct()).hasSize(1);
+	}
+
 	@Test
 	void everyNumberedZoneOfTheDemoDataHasSeats() {
 		demoData.load();
@@ -202,7 +215,7 @@ class DemoDataTests extends IntegrationTest {
 		demoData.load();
 
 		assertThat(jdbc.queryForObject("""
-				SELECT count(*) FROM event a JOIN event b ON a.id < b.id AND a.status = 'APPROVED' AND b.status = 'APPROVED'
+				SELECT count(*) FROM event a JOIN event b ON a.id < b.id AND a.series_id <> b.series_id AND a.status = 'APPROVED' AND b.status = 'APPROVED'
 				WHERE a.sale_opens_at < b.sale_closes_at + interval '30 minutes'
 				  AND b.sale_opens_at < a.sale_closes_at + interval '30 minutes'""", Integer.class)).as("sales too close").isZero();
 		assertThat(jdbc.queryForObject("""

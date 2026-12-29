@@ -46,7 +46,7 @@ class AdminReviewTests extends ManagementApiTest {
 
 	/** An event that sells between those two moments. */
 	private EventBody selling(Instant opens, Instant closes) {
-		return validBody(venue).withStartsAt(opens.plus(20, ChronoUnit.DAYS)).withSale(opens, closes);
+		return validBody(newVenue()).withStartsAt(opens.plus(20, ChronoUnit.DAYS)).withSale(opens, closes);
 	}
 
 	private void assertTooCloseTo(long conflicting, long id) {
@@ -61,7 +61,7 @@ class AdminReviewTests extends ManagementApiTest {
 
 	/** A sale of two hours. */
 	private EventBody opening(Instant moment) {
-		return validBody(venue).withSaleOpensAt(moment).withStartsAt(moment.plus(20, ChronoUnit.DAYS));
+		return validBody(newVenue()).withSaleOpensAt(moment).withStartsAt(moment.plus(20, ChronoUnit.DAYS));
 	}
 
 	// ---------------------------------------------------------------- case 28
@@ -199,7 +199,7 @@ class AdminReviewTests extends ManagementApiTest {
 		approved(ana, boss, opening(inDays(35, 0)));
 		long approved = approved(ana, boss, opening(first));
 
-		assertTooCloseTo(approved, inReview(ana, opening(minutesAfter(first, 120 + 29))));
+		assertTooCloseTo(approved, inReviewWithTakenHours(ana, opening(minutesAfter(first, 120 + 29))));
 	}
 
 	// Case 67
@@ -209,7 +209,7 @@ class AdminReviewTests extends ManagementApiTest {
 		approved(ana, boss, opening(inDays(45, 0)));
 		long approved = approved(ana, boss, opening(first));
 
-		assertTooCloseTo(approved, inReview(ana, opening(minutesAfter(first, -120 - 29))));
+		assertTooCloseTo(approved, inReviewWithTakenHours(ana, opening(minutesAfter(first, -120 - 29))));
 	}
 
 	// Case 67
@@ -222,7 +222,7 @@ class AdminReviewTests extends ManagementApiTest {
 		Instant first = inDays(40, 0);
 		long approved = approved(ana, boss, selling(first, minutesAfter(first, 90)));
 
-		assertTooCloseTo(approved, inReview(ana, selling(minutesAfter(first, opens), minutesAfter(first, closes))));
+		assertTooCloseTo(approved, inReviewWithTakenHours(ana, selling(minutesAfter(first, opens), minutesAfter(first, closes))));
 	}
 
 	// Case 67
@@ -244,7 +244,7 @@ class AdminReviewTests extends ManagementApiTest {
 		Instant first = inDays(40, 0);
 		long approved = approved(ana, boss, opening(first));
 
-		assertTooCloseTo(approved, inReview(ana, opening(first)));
+		assertTooCloseTo(approved, inReviewWithTakenHours(ana, opening(first)));
 	}
 
 	@Test
@@ -254,7 +254,7 @@ class AdminReviewTests extends ManagementApiTest {
 		long approved = approved(other, boss,
 				validBody(newVenue()).withSaleOpensAt(first).withStartsAt(first.plus(20, ChronoUnit.DAYS)));
 
-		assertTooCloseTo(approved, inReview(ana, opening(minutesAfter(first, 120 + 29))));
+		assertTooCloseTo(approved, inReviewWithTakenHours(ana, opening(minutesAfter(first, 120 + 29))));
 	}
 
 	// Case 67
@@ -275,7 +275,7 @@ class AdminReviewTests extends ManagementApiTest {
 		inReview(ana, opening(first));
 		draft(ana, opening(first.plus(10, ChronoUnit.MINUTES)));
 		rejected(ana, boss, venue);
-		long target = inReview(ana, opening(first.plus(20, ChronoUnit.MINUTES)));
+		long target = inReviewWithTakenHours(ana, opening(first.plus(20, ChronoUnit.MINUTES)));
 
 		assertThat(approve(target)).hasStatusOk();
 	}

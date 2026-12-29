@@ -70,18 +70,11 @@ class LockedBySalesTests extends PaymentApiTest {
 		String before = body(organizerView());
 		EventBody current = currentBody();
 
-		assertProblem(edit(current), 409, "EVENT_HAS_SALES");
-		assertProblem(edit(current.withName("Renamed")), 409, "EVENT_HAS_SALES");
-		assertProblem(edit(current.withStartsAt(current.startsAt().plus(1, ChronoUnit.DAYS))), 409, "EVENT_HAS_SALES");
+		assertProblem(edit(current), 409, "EVENT_NOT_EDITABLE");
+		assertProblem(edit(current.withName("Renamed")), 409, "EVENT_NOT_EDITABLE");
+		assertProblem(edit(current.withStartsAt(current.startsAt().plus(1, ChronoUnit.DAYS))), 409, "EVENT_NOT_EDITABLE");
 
 		assertThat(body(organizerView())).isEqualTo(before);
-	}
-
-	private void assertCanBeRenamed() {
-		MvcTestResult result = edit(currentBody().withName("Renamed"));
-
-		assertThat(result).hasStatusOk();
-		assertThat(text(organizerView(), "$.name")).isEqualTo("Renamed");
 	}
 
 	// ---------------------------------------------------------------- locked
@@ -118,53 +111,12 @@ class LockedBySalesTests extends PaymentApiTest {
 		assertLocked();
 	}
 
-	// ---------------------------------------------------------------- not locked
-
+	/** Phase 11, case 114: an approved event stays as it is, also when its only order came to nothing. */
 	@Test
-	void withOnlyAFailedOrderItCanBeEdited() {
-		String reservation = reserved(ana, party.eventId(), quantityBody(party.zoneId(), 1));
-		awaitStatus(ana, payAccepted(ana, reservation, DECLINED_CARD), "FAILED");
-
-		assertCanBeRenamed();
-	}
-
-	@Test
-	void withOnlyAnExpiredOrderItCanBeEdited() {
-		fixtures.order(fixtures.accountId(ana.email()), party.eventId(), party.zoneId(), 1, "EXPIRED");
-
-		assertCanBeRenamed();
-	}
-
-	@Test
-	void withOnlyARefundedOrderItCanBeEdited() {
+	void withOnlyARefundedOrderItStaysLocked() {
 		fixtures.refund(buyPlaces(ana, party.eventId(), party.zoneId(), 1));
 
-		assertCanBeRenamed();
-	}
-
-	@Test
-	void onceUnlockedTheUsualRulesOfAnOpenSaleApply() {
-		fixtures.refund(buyPlaces(ana, party.eventId(), party.zoneId(), 1));
-
-		assertProblem(edit(currentBody().withLimit(5)), 409, "SALE_OPEN_LOCKED");
-	}
-
-	@Test
-	void aReservationThatIsOnlyHeldDoesNotBlockEditing() {
-		reserved(ana, party.eventId(), quantityBody(party.zoneId(), 2));
-
-		assertCanBeRenamed();
-	}
-
-	@Test
-	void theSalesOfAnotherEventDoNotBlockEditing() {
-		saleIsOver(party.eventId());
-		GeneralEvent other = eventOnSale();
-		buyPlaces(ana, other.eventId(), other.zoneId(), 1);
-		saleIsOver(other.eventId());
-		saleIsOpen(party.eventId());
-
-		assertCanBeRenamed();
+		assertLocked();
 	}
 
 	// ---------------------------------------------------------------- reopening

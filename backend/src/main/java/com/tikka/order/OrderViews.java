@@ -10,7 +10,12 @@ final class OrderViews {
 	}
 
 	record TicketView(String code, String orderId, long eventId, String eventName, Instant startsAt, String zoneName,
-			String row, Integer number) {
+			String row, Integer number, int durationMinutes, String category, String cover, String venueName, String venueType,
+			long zoneId, Long seatId) {
+	}
+
+	/** A purchase whose money was given back; {@code reason} is that of the event, if it was cancelled. */
+	record RefundView(String orderId, String eventName, Instant startsAt, int quantity, String amount, String reason) {
 	}
 
 	record OrderView(String id, String status, String reservationId, long eventId, long zoneId, int quantity,

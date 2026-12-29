@@ -40,23 +40,23 @@ JOIN orders o ON o.id = t.order_id
 WHERE o.status <> 'PAID';
 
 -- 6. More places bought by an account, or with a card, than the limit of the event.
-SELECT o.account_id, o.event_id, sum(o.quantity) AS places, e.purchase_limit
+SELECT o.account_id, o.series_id, sum(o.quantity) AS places, e.purchase_limit
 FROM orders o
-JOIN event e ON e.id = o.event_id
+JOIN event e ON e.id = o.series_id
 WHERE o.status IN ('PENDING', 'PAID')
-GROUP BY o.account_id, o.event_id, e.purchase_limit
+GROUP BY o.account_id, o.series_id, e.purchase_limit
 HAVING sum(o.quantity) > e.purchase_limit;
 
-SELECT o.card_fingerprint, o.event_id, sum(o.quantity) AS places, e.purchase_limit
+SELECT o.card_fingerprint, o.series_id, sum(o.quantity) AS places, e.purchase_limit
 FROM orders o
-JOIN event e ON e.id = o.event_id
+JOIN event e ON e.id = o.series_id
 WHERE o.status IN ('PENDING', 'PAID')
-GROUP BY o.card_fingerprint, o.event_id, e.purchase_limit
+GROUP BY o.card_fingerprint, o.series_id, e.purchase_limit
 HAVING sum(o.quantity) > e.purchase_limit;
 
--- 7. An account with more than one purchase, paid or pending, in the same event.
-SELECT account_id, event_id, count(*) AS orders
+-- 7. An account with more than one purchase, paid or pending, in the same event, all its functions together.
+SELECT account_id, series_id, count(*) AS orders
 FROM orders
 WHERE status IN ('PENDING', 'PAID')
-GROUP BY account_id, event_id
+GROUP BY account_id, series_id
 HAVING count(*) > 1;

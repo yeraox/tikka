@@ -35,6 +35,10 @@ class Event {
 
 	private int purchaseLimit;
 
+	private int durationMinutes;
+
+	private String cover;
+
 	protected Event() {
 	}
 
@@ -72,6 +76,14 @@ class Event {
 
 	Instant getSaleOpensAt() {
 		return saleOpensAt;
+	}
+
+	int getDurationMinutes() {
+		return durationMinutes;
+	}
+
+	String getCover() {
+		return cover;
 	}
 
 }

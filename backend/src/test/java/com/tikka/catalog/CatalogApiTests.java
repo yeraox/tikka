@@ -47,9 +47,11 @@ class CatalogApiTests extends IntegrationTest {
 	@Test
 	void eventsAreSortedByDateClosestFirst() {
 		long venue = fixtures.venue("Teatro Aurora");
-		fixtures.approvedEvent(venue, "Lejano", 30);
-		fixtures.approvedEvent(venue, "Proximo", 2);
-		fixtures.approvedEvent(venue, "Intermedio", 10);
+		Instant now = Instant.now();
+		// their sales open one after another: those already over would go last (case 151)
+		fixtures.event(venue, "Lejano", "APPROVED", now.plus(30, ChronoUnit.DAYS), now.plus(3, ChronoUnit.HOURS));
+		fixtures.event(venue, "Proximo", "APPROVED", now.plus(2, ChronoUnit.DAYS), now.plus(6, ChronoUnit.HOURS));
+		fixtures.event(venue, "Intermedio", "APPROVED", now.plus(10, ChronoUnit.DAYS), now.plus(9, ChronoUnit.HOURS));
 
 		assertThat(mvc.get().uri("/api/events"))
 				.hasStatusOk()

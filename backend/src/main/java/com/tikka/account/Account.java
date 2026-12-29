@@ -22,6 +22,8 @@ class Account {
 
 	private Instant createdAt = Instant.now();
 
+	private String displayName;
+
 	protected Account() {
 	}
 
@@ -41,6 +43,10 @@ class Account {
 
 	String getPasswordHash() {
 		return passwordHash;
+	}
+
+	String getDisplayName() {
+		return displayName;
 	}
 
 	String getRole() {

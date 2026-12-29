@@ -417,9 +417,9 @@ class ReopenSaleTests extends PaymentApiTest {
 	}
 
 	@Test
-	void theSaleOfAnEventThatIsNotApprovedDoesNotCount() {
+	void theHoursOfADraftDoNotCount() {
 		close(party.eventId());
-		anotherSale("IN_REVIEW", opens, opens.plus(2, ChronoUnit.HOURS));
+		anotherSale("DRAFT", opens, opens.plus(2, ChronoUnit.HOURS));
 
 		assertThat(reopen(party.eventId())).hasStatusOk();
 	}

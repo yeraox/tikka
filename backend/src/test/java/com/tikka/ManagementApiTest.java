@@ -45,26 +45,26 @@ public abstract class ManagementApiTest extends IntegrationTest {
 
 	/**
 	 * The body to create or edit an event. A null field is left out of the JSON. Without a closing of its own, the
-	 * sale lasts two hours.
+	 * sale lasts two hours. {@code otherDates} are the functions after the first one.
 	 */
 	public record EventBody(Long venueId, String name, Instant startsAt, Instant saleOpensAt, Instant saleClosesAt,
-			Integer purchaseLimit, List<Zone> zones, String category) {
+			Integer purchaseLimit, List<Zone> zones, String category, Integer durationMinutes, List<Instant> otherDates) {
 
 		public EventBody(Long venueId, String name, Instant startsAt, Instant saleOpensAt, Integer purchaseLimit,
 				List<Zone> zones) {
-			this(venueId, name, startsAt, saleOpensAt, saleOpensAt.plus(2, ChronoUnit.HOURS), purchaseLimit, zones, null);
+			this(venueId, name, startsAt, saleOpensAt, saleOpensAt.plus(2, ChronoUnit.HOURS), purchaseLimit, zones, null, null, null);
 		}
 
 		public EventBody withVenue(long id) {
-			return new EventBody(id, name, startsAt, saleOpensAt, saleClosesAt, purchaseLimit, zones, category);
+			return new EventBody(id, name, startsAt, saleOpensAt, saleClosesAt, purchaseLimit, zones, category, durationMinutes, otherDates);
 		}
 
 		public EventBody withName(String value) {
-			return new EventBody(venueId, value, startsAt, saleOpensAt, saleClosesAt, purchaseLimit, zones, category);
+			return new EventBody(venueId, value, startsAt, saleOpensAt, saleClosesAt, purchaseLimit, zones, category, durationMinutes, otherDates);
 		}
 
 		public EventBody withStartsAt(Instant value) {
-			return new EventBody(venueId, name, value, saleOpensAt, saleClosesAt, purchaseLimit, zones, category);
+			return new EventBody(venueId, name, value, saleOpensAt, saleClosesAt, purchaseLimit, zones, category, durationMinutes, otherDates);
 		}
 
 		/** Moves the whole sale: it keeps lasting two hours. */
@@ -73,15 +73,15 @@ public abstract class ManagementApiTest extends IntegrationTest {
 		}
 
 		public EventBody withSale(Instant opensAt, Instant closesAt) {
-			return new EventBody(venueId, name, startsAt, opensAt, closesAt, purchaseLimit, zones, category);
+			return new EventBody(venueId, name, startsAt, opensAt, closesAt, purchaseLimit, zones, category, durationMinutes, otherDates);
 		}
 
 		public EventBody withLimit(Integer value) {
-			return new EventBody(venueId, name, startsAt, saleOpensAt, saleClosesAt, value, zones, category);
+			return new EventBody(venueId, name, startsAt, saleOpensAt, saleClosesAt, value, zones, category, durationMinutes, otherDates);
 		}
 
 		public EventBody withZones(List<Zone> value) {
-			return new EventBody(venueId, name, startsAt, saleOpensAt, saleClosesAt, purchaseLimit, value, category);
+			return new EventBody(venueId, name, startsAt, saleOpensAt, saleClosesAt, purchaseLimit, value, category, durationMinutes, otherDates);
 		}
 
 		public EventBody withZones(Zone... value) {
@@ -89,7 +89,15 @@ public abstract class ManagementApiTest extends IntegrationTest {
 		}
 
 		public EventBody withCategory(String value) {
-			return new EventBody(venueId, name, startsAt, saleOpensAt, saleClosesAt, purchaseLimit, zones, value);
+			return new EventBody(venueId, name, startsAt, saleOpensAt, saleClosesAt, purchaseLimit, zones, value, durationMinutes, otherDates);
+		}
+
+		public EventBody withDuration(Integer minutes) {
+			return new EventBody(venueId, name, startsAt, saleOpensAt, saleClosesAt, purchaseLimit, zones, category, minutes, otherDates);
+		}
+
+		public EventBody withOtherDates(Instant... dates) {
+			return new EventBody(venueId, name, startsAt, saleOpensAt, saleClosesAt, purchaseLimit, zones, category, durationMinutes, List.of(dates));
 		}
 
 		public String json() {
@@ -114,6 +122,12 @@ public abstract class ManagementApiTest extends IntegrationTest {
 			}
 			if (category != null) {
 				fields.add("\"category\": \"" + category + "\"");
+			}
+			if (durationMinutes != null) {
+				fields.add("\"durationMinutes\": " + durationMinutes);
+			}
+			if (otherDates != null) {
+				fields.add("\"otherDates\": [" + otherDates.stream().map(d -> "\"" + d + "\"").collect(Collectors.joining(", ")) + "]");
 			}
 			if (zones != null) {
 				fields.add("\"zones\": [" + zones.stream().map(Zone::json).collect(Collectors.joining(", ")) + "]");
@@ -178,6 +192,10 @@ public abstract class ManagementApiTest extends IntegrationTest {
 		return mvc.perform(as(who, mvc.put().uri(uri, variables)).contentType(MediaType.APPLICATION_JSON).content(json));
 	}
 
+	protected MvcTestResult delete(Person who, String uri, Object... variables) {
+		return mvc.perform(as(who, mvc.delete().uri(uri, variables)));
+	}
+
 	// ---------------------------------------------------------------- scenarios
 
 	protected Venue newVenue() {
@@ -187,12 +205,13 @@ public abstract class ManagementApiTest extends IntegrationTest {
 
 	/**
 	 * A valid body: both zones of the venue, a sale opening 30 days from now and, on each call, 3 hours
-	 * later than the previous one, so that events never get too close to each other by accident.
+	 * later than the previous one, so that events never get too close to each other by accident. The events themselves
+	 * are a day apart, so that they never need the same venue at the same time.
 	 */
 	protected EventBody validBody(Venue venue) {
-		Instant opens = Instant.now().plus(30, ChronoUnit.DAYS).plus(3L * counter.incrementAndGet(), ChronoUnit.HOURS)
-				.truncatedTo(ChronoUnit.SECONDS);
-		return new EventBody(venue.id(), "Event " + System.nanoTime(), opens.plus(30, ChronoUnit.DAYS), opens, 4,
+		int turn = counter.incrementAndGet();
+		Instant opens = Instant.now().plus(30, ChronoUnit.DAYS).plus(3L * turn, ChronoUnit.HOURS).truncatedTo(ChronoUnit.SECONDS);
+		return new EventBody(venue.id(), "Event " + System.nanoTime(), opens.plus(30L + turn, ChronoUnit.DAYS), opens, 4,
 				List.of(new Zone(venue.seated(), "35.00", null), new Zone(venue.general(), "20.00", 300)));
 	}
 
@@ -214,6 +233,16 @@ public abstract class ManagementApiTest extends IntegrationTest {
 	protected long inReview(Person organizer, EventBody body) {
 		long id = draft(organizer, body);
 		assertThat(post(organizer, "/api/organizer/events/{id}/submit", null, id)).hasStatusOk();
+		return id;
+	}
+
+	/**
+	 * In review with hours that may be taken, as events sent before phase 11 could be: the API refuses to send them now
+	 * (case 111), so SQL sets the hours. The administrator's approval is the second barrier.
+	 */
+	protected long inReviewWithTakenHours(Person organizer, EventBody body) {
+		long id = draft(organizer, body);
+		jdbc.update("UPDATE event SET status = 'IN_REVIEW' WHERE id = ?", id);
 		return id;
 	}
 

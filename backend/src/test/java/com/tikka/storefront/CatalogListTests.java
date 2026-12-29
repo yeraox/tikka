@@ -33,6 +33,10 @@ class CatalogListTests extends IntegrationTest {
 		fixtures.eventZone(onSale, stand, "80.00", 100);
 		fixtures.eventZone(onSale, end, "40.00", 100);
 
+		// closed a while ago: it goes last, and is still listed (case 151)
+		Instant closed = Instant.now().minus(3, ChronoUnit.HOURS);
+		fixtures.saleWindow(soldOut, closed.minus(2, ChronoUnit.HOURS), closed);
+
 		MvcTestResult list = mvc.get().uri("/api/events").exchange();
 
 		assertThat(list).hasStatusOk();
@@ -48,7 +52,7 @@ class CatalogListTests extends IntegrationTest {
 
 		fixtures.onSale(soldOut);
 
-		assertThat(mvc.get().uri("/api/events")).bodyJson().extractingPath("$[2].saleState").asString().isEqualTo("SOLD_OUT");
+		assertThat(mvc.get().uri("/api/events")).bodyJson().extractingPath("$[?(@.name == 'Sin butacas')].saleState").asArray().containsExactly("SOLD_OUT");
 	}
 
 }

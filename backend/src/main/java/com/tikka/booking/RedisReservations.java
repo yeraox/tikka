@@ -119,6 +119,18 @@ class RedisReservations implements HoldsRestorer {
 				String.valueOf(zoneId), String.valueOf(quantity), csv(seatIds)));
 	}
 
+	/** Free places become sold to an order, all or none. */
+	Answer take(String orderId, long event, long zone, boolean seated, int quantity, int capacity, List<Long> seatIds) {
+		ensureLoaded();
+		return answer(run("take", List.of(orderId, String.valueOf(event), String.valueOf(zone), seated ? "SEATED" : "GENERAL",
+				String.valueOf(quantity), String.valueOf(capacity), csv(seatIds))));
+	}
+
+	/** The places sold to an order become free. */
+	void giveBack(String orderId, long event, long zone, int quantity, List<Long> seatIds) {
+		run("give-back", List.of(orderId, String.valueOf(event), String.valueOf(zone), String.valueOf(quantity), csv(seatIds)));
+	}
+
 	void markLoaded() {
 		guard(() -> {
 			redis.opsForValue().set(LOADED_KEY, "1");

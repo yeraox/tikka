@@ -79,6 +79,8 @@ class DemoData {
 		prices(play, rearStalls, "58.00");
 		prices(play, circle, "42.00");
 		prices(play, gallery, "28.00");
+		anotherDate(play, 13);
+		anotherDate(play, 14);
 
 		long dance = event(theatre, organizer, "Gala de danza contemporánea", "DANCE", 30, onSale(2));
 		prices(dance, frontStalls, "40.00");
@@ -137,7 +139,8 @@ class DemoData {
 			opening = nextFree(opening);
 			int reopened = jdbc.update("""
 					UPDATE event SET sale_opens_at = ?, sale_closes_at = ?
-					WHERE name = ? AND status = 'APPROVED' AND sale_closes_at <= now() AND starts_at >= ?
+					WHERE name = ? AND status = 'APPROVED' AND sale_closes_at <= now()
+					  AND (SELECT min(f.starts_at) FROM event f WHERE f.series_id = event.series_id) >= ?
 					  AND organizer_id = (SELECT id FROM account WHERE email = 'organizer@tikka.test')""",
 					Timestamp.from(opening), Timestamp.from(closing(opening)), name,
 					Timestamp.from(closing(opening).plus(1, ChronoUnit.HOURS)));
@@ -235,6 +238,16 @@ class DemoData {
 				INSERT INTO event (venue_id, organizer_id, name, starts_at, sale_opens_at, sale_closes_at, status, category)
 				VALUES (?, ?, ?, ?, ?, ?, 'APPROVED', ?) RETURNING id""", Long.class, venue, organizer, name,
 				Timestamp.from(inDays(startsInDays)), Timestamp.from(saleOpensAt), Timestamp.from(closing(saleOpensAt)), category);
+	}
+
+	/** One more function of the event, with the same zones and prices. */
+	private void anotherDate(long main, int startsInDays) {
+		long function = jdbc.queryForObject("""
+				INSERT INTO event (venue_id, organizer_id, name, starts_at, sale_opens_at, sale_closes_at, status, category, main_id)
+				SELECT venue_id, organizer_id, name, ?, sale_opens_at, sale_closes_at, status, category, id FROM event WHERE id = ?
+				RETURNING id""", Long.class, Timestamp.from(inDays(startsInDays)), main);
+		jdbc.update("INSERT INTO event_zone (event_id, zone_id, price, capacity) SELECT ?, zone_id, price, capacity FROM event_zone WHERE event_id = ?",
+				function, main);
 	}
 
 	private void eventZone(long event, long zone, String price, Integer capacity) {

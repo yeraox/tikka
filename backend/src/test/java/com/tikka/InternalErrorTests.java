@@ -12,6 +12,7 @@ import java.sql.Connection;
 import javax.sql.DataSource;
 
 import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -60,8 +61,8 @@ class InternalErrorTests extends IntegrationTest {
 	}
 
 	// Phase 11, case 102: signing out in one tab while another one waits for an answer
-	@Test
-	void aRequestWhoseSessionEndsHalfWayIsToldToSignInAndIsNotOurError() throws Exception {
+	@RepeatedTest(5)
+	void aRequestWhoseSessionEndsHalfWayIsNotOurErrorAndDoesNotBringTheSessionBack() throws Exception {
 		String credentials = "{\"email\": \"ana@mail.com\", \"password\": \"correct horse\"}";
 		try (HttpClient http = HttpClient.newHttpClient(); Connection other = dataSource.getConnection()) {
 			assertThat(post(http, "/api/auth/register", credentials, "").statusCode()).isEqualTo(201);
@@ -76,8 +77,14 @@ class InternalErrorTests extends IntegrationTest {
 			assertThat(post(http, "/api/auth/logout", "", session).statusCode()).isEqualTo(200);
 			other.rollback();
 
-			assertThat(waiting.get().statusCode()).isEqualTo(401);
-			assertThat(JsonPath.<String>read(waiting.get().body(), "$.code")).isEqualTo("AUTHENTICATION_REQUIRED");
+			// It was asked while signed in, so it is answered; what it must not do is bring the session back.
+			assertThat(waiting.get().statusCode()).isEqualTo(200);
+			for (int i = 0; i < 20; i++) {
+				var after = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auth/me"))
+						.header("Cookie", session).build(), HttpResponse.BodyHandlers.ofString());
+				assertThat(after.statusCode()).isEqualTo(401);
+				assertThat(JsonPath.<String>read(after.body(), "$.code")).isEqualTo("AUTHENTICATION_REQUIRED");
+			}
 		}
 	}
 

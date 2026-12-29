@@ -20,7 +20,8 @@ class CatalogController {
 	record VenueView(long id, String name, String type) {
 	}
 
-	record EventCard(long id, String name, Instant startsAt, Instant saleOpensAt, Instant saleClosesAt, String category, VenueView venue,
+	/** {@code startsAt} is that of the next function; {@code functions}, how many are left. */
+	record EventCard(long id, String name, Instant startsAt, Instant lastStartsAt, int functions, Instant saleOpensAt, Instant saleClosesAt, String category, String cover, VenueView venue,
 			BigDecimal minPrice, String saleState) {
 	}
 
@@ -50,7 +51,7 @@ class CatalogController {
 	private EventCard card(UpcomingEvent event, Instant now, Occupancy occupancy) {
 		List<EventZoneInfo> zones = catalog.zonesOfEvent(event.id());
 		BigDecimal minPrice = zones.stream().map(EventZoneInfo::price).min(Comparator.naturalOrder()).orElse(null);
-		return new EventCard(event.id(), event.name(), event.startsAt(), event.saleOpensAt(), event.saleClosesAt(), event.category(),
+		return new EventCard(event.id(), event.name(), event.startsAt(), event.lastStartsAt(), event.functionIds().size(), event.saleOpensAt(), event.saleClosesAt(), event.category(), event.cover(),
 				new VenueView(event.venueId(), event.venueName(), event.venueType()), minPrice, saleState(event, now, occupancy));
 	}
 
@@ -67,7 +68,8 @@ class CatalogController {
 			return withPlacesLeft;
 		}
 		try {
-			boolean anyFree = availability.of(event.id()).stream().anyMatch(zone -> zone.available() > 0);
+			boolean anyFree = event.functionIds().stream()
+					.anyMatch(function -> availability.of(function).stream().anyMatch(zone -> zone.available() > 0));
 			return anyFree ? withPlacesLeft : "SOLD_OUT";
 		}
 		catch (ApiException unavailable) {

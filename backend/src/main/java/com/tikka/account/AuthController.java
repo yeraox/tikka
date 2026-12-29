@@ -14,6 +14,7 @@ import jakarta.validation.constraints.Size;
 import com.tikka.ApiException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -36,7 +37,7 @@ import org.springframework.web.bind.annotation.RestController;
 class AuthController {
 
 	/** Bytes that BCrypt takes: with accents or emoji, 64 characters can be more. */
-	private static final int LONGEST_HASHED = 72;
+	static final int LONGEST_HASHED = 72;
 
 	private final AccountRepository accounts;
 
@@ -48,9 +49,12 @@ class AuthController {
 
 	private final UserDetailsService userDetails;
 
+	private final JdbcClient jdbc;
+
 	AuthController(AccountRepository accounts, PasswordEncoder passwordEncoder,
 			AuthenticationManager authenticationManager, SecurityContextRepository securityContextRepository,
-			UserDetailsService userDetails) {
+			UserDetailsService userDetails, JdbcClient jdbc) {
+		this.jdbc = jdbc;
 		this.accounts = accounts;
 		this.passwordEncoder = passwordEncoder;
 		this.authenticationManager = authenticationManager;
@@ -64,7 +68,12 @@ class AuthController {
 	record RegisterRequest(@NotBlank @Email @Size(max = 254) String email, @NotBlank @Size(min = 8, max = 64) String password) {
 	}
 
-	record AccountView(Long id, String email, String role) {
+	record AccountView(Long id, String email, String role, String displayName) {
+
+		static AccountView of(Account account) {
+			return new AccountView(account.getId(), account.getEmail(), account.getRole(), account.getDisplayName());
+		}
+
 	}
 
 	@PostMapping("/register")
@@ -81,7 +90,7 @@ class AuthController {
 		catch (DataIntegrityViolationException e) {
 			throw new ApiException(HttpStatus.CONFLICT, "EMAIL_ALREADY_REGISTERED");
 		}
-		return new AccountView(account.getId(), account.getEmail(), account.getRole());
+		return AccountView.of(account);
 	}
 
 	@PostMapping("/login")
@@ -118,9 +127,16 @@ class AuthController {
 		return account;
 	}
 
+	/** At most once a minute: the web asks who is signed in on every page load. */
+	private void seen(long account) {
+		jdbc.sql("UPDATE account SET last_seen_at = now() WHERE id = ? AND (last_seen_at IS NULL OR last_seen_at < now() - interval '1 minute')")
+				.param(account).update();
+	}
+
 	private AccountView view(Authentication authentication) {
 		Account account = accounts.findByEmail(authentication.getName()).orElseThrow();
-		return new AccountView(account.getId(), account.getEmail(), account.getRole());
+		seen(account.getId());
+		return AccountView.of(account);
 	}
 
 }

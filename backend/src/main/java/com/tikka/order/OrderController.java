@@ -9,6 +9,7 @@ import com.tikka.order.OrderViews.OrderView;
 import com.tikka.order.OrderViews.TicketView;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -27,9 +28,15 @@ class OrderController {
 	record PayRequest(@NotBlank @Pattern(regexp = "\\d{13,19}") String cardNumber) {
 	}
 
+	record ChangeRequest(@NotNull Long eventId, List<Long> seatIds, Boolean accessibilityDeclared) {
+	}
+
 	private final OrderService orders;
 
-	OrderController(OrderService orders) {
+	private final FunctionChange functions;
+
+	OrderController(OrderService orders, FunctionChange functions) {
+		this.functions = functions;
 		this.orders = orders;
 	}
 
@@ -42,13 +49,29 @@ class OrderController {
 
 	@GetMapping("/orders/{id}")
 	OrderView order(@AuthenticationPrincipal AccountPrincipal buyer, @PathVariable String id) {
+		return orders.find(orderId(id), buyer.id())
+				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND"));
+	}
+
+	/** Takes a paid order to another function of the same event. */
+	@PostMapping("/orders/{id}/function")
+	OrderView changeFunction(@AuthenticationPrincipal AccountPrincipal buyer, @PathVariable String id,
+			@Valid @RequestBody ChangeRequest request) {
+		return functions.change(buyer.id(), orderId(id), request.eventId(), request.seatIds(), request.accessibilityDeclared());
+	}
+
+	private static UUID orderId(String id) {
 		try {
-			return orders.find(UUID.fromString(id), buyer.id())
-					.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND"));
+			return UUID.fromString(id);
 		}
 		catch (IllegalArgumentException e) {
 			throw new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND");
 		}
+	}
+
+	@GetMapping("/orders/refunds")
+	List<OrderViews.RefundView> refunds(@AuthenticationPrincipal AccountPrincipal buyer) {
+		return orders.refundsOf(buyer.id());
 	}
 
 	@GetMapping("/tickets")

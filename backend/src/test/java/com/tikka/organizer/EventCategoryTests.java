@@ -40,9 +40,9 @@ class EventCategoryTests extends ManagementApiTest {
 	void theOrganizerChangesTheCategoryOfADraft() {
 		long id = draft(ana, validBody(venue).withCategory("MUSIC"));
 
-		assertThat(put(ana, "/api/organizer/events/{id}", validBody(venue).withCategory("SPORT").json(), id)).hasStatusOk();
+		assertThat(put(ana, "/api/organizer/events/{id}", validBody(venue).withCategory("DANCE").json(), id)).hasStatusOk();
 
-		assertThat(text(get(ana, "/api/organizer/events/{id}", id), "$.category")).isEqualTo("SPORT");
+		assertThat(text(get(ana, "/api/organizer/events/{id}", id), "$.category")).isEqualTo("DANCE");
 	}
 
 	// ---------------------------------------------------------------- case 4
@@ -64,10 +64,10 @@ class EventCategoryTests extends ManagementApiTest {
 		Instant opened = Instant.now().minus(1, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.SECONDS);
 		saleOpenedAt(id, opened);
 
-		var result = put(ana, "/api/organizer/events/{id}", body.withSaleOpensAt(opened).withCategory("SPORT").json(), id);
+		var result = put(ana, "/api/organizer/events/{id}", body.withSaleOpensAt(opened).withCategory("DANCE").json(), id);
 
 		assertThat(result).hasStatus(409);
-		assertThat(code(result)).isEqualTo("SALE_OPEN_LOCKED");
+		assertThat(code(result)).isEqualTo("EVENT_NOT_EDITABLE");
 		assertThat(text(get(ANONYMOUS, "/api/events/{id}", id), "$.category")).isEqualTo("MUSIC");
 	}
 

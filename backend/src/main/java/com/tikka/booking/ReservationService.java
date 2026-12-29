@@ -1,14 +1,12 @@
 package com.tikka.booking;
 
 import java.time.Instant;
-import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 
 import com.tikka.ApiException;
 import com.tikka.catalog.CatalogLookup;
 import com.tikka.catalog.CatalogLookup.SaleInfo;
-import com.tikka.catalog.CatalogLookup.SeatInfo;
 import com.tikka.catalog.CatalogLookup.ZoneInfo;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
@@ -29,9 +27,12 @@ class ReservationService {
 
 	private final ObjectProvider<BoughtTickets> bought;
 
+	private final SeatSelection selection;
+
 	ReservationService(RedisReservations store, CatalogLookup catalog, ReservationProperties properties,
-			ObjectProvider<BoughtTickets> bought) {
+			ObjectProvider<BoughtTickets> bought, SeatSelection selection) {
 		this.bought = bought;
+		this.selection = selection;
 		this.store = store;
 		this.catalog = catalog;
 		this.properties = properties;
@@ -81,7 +82,11 @@ class ReservationService {
 		int quantity;
 		int capacity = 0;
 		if (zone.seated()) {
-			seatIds = checkedSeats(zone, request);
+			if (request.quantity() != null) {
+				throw invalidSelection();
+			}
+			seatIds = request.seatIds();
+			selection.check(zone.zoneId(), seatIds, request.accessibilityDeclared());
 			quantity = seatIds.size();
 		}
 		else {
@@ -157,33 +162,6 @@ class ReservationService {
 		}
 	}
 
-	/** Far above any purchase limit: a longer list is not a selection, and is not looked up. */
-	private static final int LONGEST_SELECTION = 100;
-
-	/** Validates a numbered-zone selection against the zone's real seats and the accessibility rules. */
-	private List<Long> checkedSeats(ZoneInfo zone, Request request) {
-		List<Long> seatIds = request.seatIds();
-		if (request.quantity() != null || seatIds == null || seatIds.isEmpty() || seatIds.size() > LONGEST_SELECTION
-				|| seatIds.contains(null)
-				|| new HashSet<>(seatIds).size() != seatIds.size()) {
-			throw invalidSelection();
-		}
-		List<SeatInfo> seats = catalog.seatsOfZone(zone.zoneId(), seatIds);
-		if (seats.size() != seatIds.size()) {
-			throw invalidSelection();
-		}
-		boolean declared = Boolean.TRUE.equals(request.accessibilityDeclared());
-		for (SeatInfo seat : seats) {
-			if (seat.accessible() && !declared) {
-				throw new ApiException(HttpStatus.BAD_REQUEST, "ACCESSIBILITY_DECLARATION_REQUIRED");
-			}
-			if (seat.companionOfSeatId() != null && !seatIds.contains(seat.companionOfSeatId())) {
-				throw new ApiException(HttpStatus.BAD_REQUEST, "COMPANION_REQUIRES_ACCESSIBLE_SEAT");
-			}
-		}
-		return seatIds;
-	}
-
 	private static ReservationView found(RedisReservations.Answer answer) {
 		requireOk(answer);
 		return ReservationView.of(answer);
@@ -208,7 +186,7 @@ class ReservationService {
 	}
 
 	private static ApiException invalidSelection() {
-		return new ApiException(HttpStatus.BAD_REQUEST, "INVALID_SELECTION");
+		return SeatSelection.invalid();
 	}
 
 }

@@ -52,6 +52,18 @@ public class TestFixtures {
 				Timestamp.from(startsAt), Timestamp.from(saleOpensAt), Timestamp.from(saleClosesAt), status);
 	}
 
+	/** One more function (date) of an existing event, with the same zones, prices and sale. Returns its id. */
+	public long functionOf(long eventId, Instant startsAt) {
+		long id = jdbc.queryForObject("""
+				INSERT INTO event (venue_id, organizer_id, name, starts_at, sale_opens_at, sale_closes_at, status, purchase_limit, main_id)
+				SELECT venue_id, organizer_id, name, ?, sale_opens_at, sale_closes_at, status, purchase_limit, id
+				FROM event WHERE id = ? RETURNING id""", Long.class, Timestamp.from(startsAt), eventId);
+		jdbc.update("""
+				INSERT INTO event_zone (event_id, zone_id, price, capacity)
+				SELECT ?, zone_id, price, capacity FROM event_zone WHERE event_id = ?""", id, eventId);
+		return id;
+	}
+
 	/** Arranges the clock: moves the current sale window of an event. */
 	public void saleWindow(long eventId, Instant opensAt, Instant closesAt) {
 		waiting.remove(eventId);
@@ -85,8 +97,8 @@ public class TestFixtures {
 		Instant closes = opened.plus(2, ChronoUnit.HOURS);
 		jdbc.queryForList("""
 				SELECT id FROM event
-				WHERE status = 'APPROVED' AND id <> ? AND sale_opens_at < ? AND sale_closes_at > ?""", Long.class,
-				eventId, Timestamp.from(closes), Timestamp.from(opened)).forEach(other -> {
+				WHERE status = 'APPROVED' AND id <> ? AND series_id <> (SELECT series_id FROM event WHERE id = ?) AND sale_opens_at < ? AND sale_closes_at > ?""", Long.class,
+				eventId, eventId, Timestamp.from(closes), Timestamp.from(opened)).forEach(other -> {
 					saleIsOver(other);
 					waiting.add(other);
 				});
@@ -100,7 +112,7 @@ public class TestFixtures {
 		}
 	}
 
-	/** Time passes: the sale of this event was days ago, on a day of its own. */
+	/** Time passes: the sale of this event was days ago, on a day of its own. It is no longer in the catalogue. */
 	public void saleIsOver(long eventId) {
 		Instant opened = Instant.now().minus(10L + ++pastSales, ChronoUnit.DAYS);
 		saleWindow(eventId, opened, opened.plus(2, ChronoUnit.HOURS));

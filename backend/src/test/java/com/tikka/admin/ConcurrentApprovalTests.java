@@ -36,7 +36,7 @@ class ConcurrentApprovalTests extends ManagementApiTest {
 			for (int round = 0; round < 8; round++) {
 				Instant opens = base.plus(round * 5L, ChronoUnit.DAYS);
 				long first = inReview(ana, validBody(venue).withSaleOpensAt(opens).withStartsAt(opens.plus(20, ChronoUnit.DAYS)));
-				long second = inReview(ana, validBody(venue).withSaleOpensAt(opens.plus(minutesApart, ChronoUnit.MINUTES))
+				long second = inReviewWithTakenHours(ana, validBody(venue).withSaleOpensAt(opens.plus(minutesApart, ChronoUnit.MINUTES))
 						.withStartsAt(opens.plus(21, ChronoUnit.DAYS)));
 				CountDownLatch go = new CountDownLatch(1);
 				List<Future<MvcTestResult>> answers = new ArrayList<>();

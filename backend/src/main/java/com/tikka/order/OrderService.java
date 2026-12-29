@@ -20,6 +20,7 @@ import com.tikka.booking.ReservationHolds;
 import com.tikka.catalog.CatalogLookup;
 import com.tikka.catalog.CatalogLookup.SaleInfo;
 import com.tikka.order.OrderViews.OrderView;
+import com.tikka.order.OrderViews.RefundView;
 import com.tikka.order.OrderViews.TicketView;
 import com.tikka.realtime.Notifications;
 import org.slf4j.Logger;
@@ -40,21 +41,23 @@ class OrderService {
 	private static final Logger log = LoggerFactory.getLogger(OrderService.class);
 
 	private static final String TICKETS = """
-			SELECT t.code, o.id, o.event_id, e.name, e.starts_at, z.name, s.row_label, s.number
+			SELECT t.code, o.id, o.event_id, e.name, e.starts_at, z.name, s.row_label, s.number,
+			       e.duration_minutes, e.category, e.cover, v.name, v.type, z.id, s.id
 			FROM ticket t
 			JOIN orders o ON o.id = t.order_id
 			JOIN event e ON e.id = o.event_id
+			JOIN venue v ON v.id = e.venue_id
 			JOIN zone z ON z.id = o.zone_id
 			LEFT JOIN seat s ON s.id = t.seat_id
 			""";
 
 	private static final String ALREADY_PURCHASED = "ALREADY_PURCHASED_IN_EVENT";
 
-	/** Index of V10: one PENDING or PAID order per account and event. */
+	/** Index of V13: one PENDING or PAID order per account and event, all its functions together. */
 	private static final String ONE_PURCHASE_INDEX = "orders_one_purchase_per_event_idx";
 
 	/** Reasons not to pay that no retry can change: the reservation is given back. */
-	private static final Set<String> UNPAYABLE = Set.of("SEATS_UNAVAILABLE", ALREADY_PURCHASED);
+	private static final Set<String> UNPAYABLE = Set.of("SEATS_UNAVAILABLE", ALREADY_PURCHASED, "EVENT_NOT_FOUND");
 
 	private final JdbcClient jdbc;
 
@@ -110,16 +113,16 @@ class OrderService {
 
 	/** Writes the pending order, checking the limits and the places under locks. Returns the amount. */
 	private BigDecimal createPending(UUID orderId, long account, HeldReservation held, String cardNumber) {
-		SaleInfo event = catalog.approvedEvent(held.eventId())
+		SaleInfo event = catalog.approvedEventForUpdate(held.eventId())
 				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "EVENT_NOT_FOUND"));
 		String fingerprint = fingerprint(cardNumber);
 		// No lock per account: a unique index allows one active order per account and event. A card can be
 		// used by many accounts at once, so it does need one.
-		lock("card:" + fingerprint + ":" + held.eventId());
+		lock("card:" + fingerprint + ":" + catalog.functionsOf(held.eventId()).getFirst().id());
 
 		int bought = jdbc.sql("""
 				SELECT COALESCE(SUM(quantity), 0) FROM orders
-				WHERE account_id = ? AND event_id = ? AND status IN ('PENDING', 'PAID')""")
+				WHERE account_id = ? AND series_id = (SELECT series_id FROM event WHERE id = ?) AND status IN ('PENDING', 'PAID')""")
 				.param(account).param(held.eventId()).query(Integer.class).single();
 		if (bought > 0) {
 			throw new ApiException(HttpStatus.CONFLICT, ALREADY_PURCHASED);
@@ -129,13 +132,13 @@ class OrderService {
 		}
 		int onCard = jdbc.sql("""
 				SELECT COALESCE(SUM(quantity), 0) FROM orders
-				WHERE card_fingerprint = ? AND event_id = ? AND status IN ('PENDING', 'PAID')""")
+				WHERE card_fingerprint = ? AND series_id = (SELECT series_id FROM event WHERE id = ?) AND status IN ('PENDING', 'PAID')""")
 				.param(fingerprint).param(held.eventId()).query(Integer.class).single();
 		if (onCard + held.quantity() > event.purchaseLimit()) {
 			throw new ApiException(HttpStatus.CONFLICT, "CARD_LIMIT_EXCEEDED");
 		}
 		if (held.seatIds().isEmpty()) {
-			checkGeneralCapacity(held);
+			requireCapacity(held.eventId(), held.zoneId(), held.quantity(), "SEATS_UNAVAILABLE");
 		}
 
 		int attempt = jdbc.sql("SELECT count(*) FROM orders WHERE account_id = ? AND event_id = ?")
@@ -150,23 +153,27 @@ class OrderService {
 				.params(orderId, account, UUID.fromString(held.id()), held.eventId(), held.zoneId(), held.quantity(),
 						amount, attempt, cardNumber.substring(cardNumber.length() - 4), fingerprint)
 				.update();
-		for (long seat : held.seatIds()) {
-			jdbc.sql("INSERT INTO order_seat (order_id, event_id, seat_id) VALUES (?, ?, ?)")
-					.params(orderId, held.eventId(), seat).update();
-		}
+		insertSeats(orderId, held.eventId(), held.seatIds());
 		return amount;
 	}
 
+	void insertSeats(UUID orderId, long eventId, List<Long> seatIds) {
+		for (long seat : seatIds) {
+			jdbc.sql("INSERT INTO order_seat (order_id, event_id, seat_id) VALUES (?, ?, ?)")
+					.params(orderId, eventId, seat).update();
+		}
+	}
+
 	/** A general zone never sells more than its capacity: the row is locked while the sum is taken. */
-	private void checkGeneralCapacity(HeldReservation held) {
+	void requireCapacity(long eventId, long zoneId, int quantity, String code) {
 		Integer capacity = jdbc.sql("SELECT capacity FROM event_zone WHERE event_id = ? AND zone_id = ? FOR UPDATE")
-				.param(held.eventId()).param(held.zoneId()).query(Integer.class).optional().orElse(0);
+				.param(eventId).param(zoneId).query(Integer.class).optional().orElse(0);
 		int active = jdbc.sql("""
 				SELECT COALESCE(SUM(quantity), 0) FROM orders
 				WHERE event_id = ? AND zone_id = ? AND status IN ('PENDING', 'PAID')""")
-				.param(held.eventId()).param(held.zoneId()).query(Integer.class).single();
-		if (active + held.quantity() > capacity) {
-			throw new ApiException(HttpStatus.CONFLICT, "SEATS_UNAVAILABLE");
+				.param(eventId).param(zoneId).query(Integer.class).single();
+		if (active + quantity > capacity) {
+			throw new ApiException(HttpStatus.CONFLICT, code);
 		}
 	}
 
@@ -235,17 +242,22 @@ class OrderService {
 		setStatus(order.id(), "PAID");
 		afterCommit.add(() -> notifications.orderChanged(order.accountId(), order.id().toString(), "PAID", false));
 		List<Long> seats = seatsOf(order.id());
-		if (seats.isEmpty()) {
-			for (int i = 0; i < order.quantity(); i++) {
-				issueTicket(order.id(), null);
-			}
-		}
-		else {
-			seats.forEach(seat -> issueTicket(order.id(), seat));
-		}
+		issueTickets(order.id(), seats, order.quantity());
 		afterCommit.add(() -> guarded("sell the places of order " + order.id(),
 				() -> holds.sell(order.reservationId().toString(), order.id().toString(), order.eventId(),
 						order.zoneId(), seats, order.quantity())));
+	}
+
+	/** One per seat, or one per place in a general zone. */
+	void issueTickets(UUID orderId, List<Long> seats, int quantity) {
+		if (seats.isEmpty()) {
+			for (int i = 0; i < quantity; i++) {
+				issueTicket(orderId, null);
+			}
+		}
+		else {
+			seats.forEach(seat -> issueTicket(orderId, seat));
+		}
 	}
 
 	private void decline(OrderRow order, List<Runnable> afterCommit) {
@@ -320,6 +332,17 @@ class OrderService {
 				.param(account).query(OrderService::ticket).list();
 	}
 
+	/** What the account got its money back for, the latest first. */
+	List<RefundView> refundsOf(long account) {
+		return jdbc.sql("""
+				SELECT o.id, e.name, e.starts_at, o.quantity, o.amount, e.cancellation_reason
+				FROM orders o JOIN event e ON e.id = o.event_id
+				WHERE o.account_id = ? AND o.status = 'REFUNDED' ORDER BY o.updated_at DESC, o.id""")
+				.param(account).query((rs, i) -> new RefundView(rs.getString(1), rs.getString(2), rs.getTimestamp(3).toInstant(),
+						rs.getInt(4), rs.getBigDecimal(5).setScale(2).toPlainString(), rs.getString(6)))
+				.list();
+	}
+
 	// ------------------------------------------------------------------ helpers
 
 	private record OrderRow(UUID id, long accountId, UUID reservationId, long eventId, long zoneId, int quantity,
@@ -334,14 +357,15 @@ class OrderService {
 
 	private static TicketView ticket(java.sql.ResultSet rs, int i) throws java.sql.SQLException {
 		return new TicketView(rs.getString(1), rs.getString(2), rs.getLong(3), rs.getString(4),
-				rs.getTimestamp(5).toInstant(), rs.getString(6), rs.getString(7), (Integer) rs.getObject(8));
+				rs.getTimestamp(5).toInstant(), rs.getString(6), rs.getString(7), (Integer) rs.getObject(8),
+				rs.getInt(9), rs.getString(10), rs.getString(11), rs.getString(12), rs.getString(13), rs.getLong(14), (Long) rs.getObject(15));
 	}
 
 	private void setStatus(UUID id, String status) {
 		jdbc.sql("UPDATE orders SET status = ?, updated_at = now() WHERE id = ?").param(status).param(id).update();
 	}
 
-	private List<Long> seatsOf(UUID orderId) {
+	List<Long> seatsOf(UUID orderId) {
 		return jdbc.sql("SELECT seat_id FROM order_seat WHERE order_id = ? ORDER BY seat_id")
 				.param(orderId).query(Long.class).list();
 	}
