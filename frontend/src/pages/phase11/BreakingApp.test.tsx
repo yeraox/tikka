@@ -136,7 +136,7 @@ describe('Answers that are not from the API', () => {
     session(null)
     server.use(http.get('*/api/events', () => HttpResponse.json([{ id: 1 }])))
 
-    renderApp('/')
+    renderApp('/eventos')
 
     expect(await screen.findByText('Algo ha fallado. Inténtalo otra vez.')).toBeInTheDocument()
     expect(screen.queryByText(/Unexpected Application Error/)).not.toBeInTheDocument()
@@ -160,7 +160,7 @@ describe('The catalogue', () => {
     session(null)
     catalogList([card({ saleOpensAt: at(60 * 24 * 10 + 60 * 5), saleClosesAt: at(60 * 24 * 10 + 60 * 7), saleState: 'NOT_YET' })])
 
-    renderApp('/')
+    renderApp('/eventos')
 
     const link = await screen.findByRole('link', { name: /Noches de Cámara/ })
     expect(within(link).getByText(/^Abre el /)).toBeInTheDocument()
@@ -171,7 +171,7 @@ describe('The catalogue', () => {
     session(null)
     catalogList([card(), card({ id: 2, name: 'Otra cosa' })])
 
-    const { user } = renderApp('/')
+    const { user } = renderApp('/eventos')
     await user.type(await screen.findByRole('searchbox'), 'camara')
 
     await waitFor(() => expect(screen.queryByRole('link', { name: /Otra cosa/ })).not.toBeInTheDocument())

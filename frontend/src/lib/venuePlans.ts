@@ -1,4 +1,4 @@
-import type { VenueType } from '../api/types'
+import type { Category, VenueType } from '../api/types'
 
 /**
  * Plan templates of the venues, seen from above. The venues are predefined, so the shape of each section lives
@@ -97,28 +97,33 @@ function floor(name: string, x1: number, y1: number, x2: number, y2: number, rad
   return { name, points: shape(y1), label: [(x1 + x2) / 2, (y1 + y2) / 2], level: (share) => shape(y2 - (y2 - y1) * share) }
 }
 
-function stadium(names: string[]): Plan {
+/** In a match the floor is the pitch: nobody stands on it (VenueRules in the backend). */
+export const sellsTheFloor = (type: VenueType | undefined, category: Category | undefined) =>
+  !(category === 'SPORT' && (type === 'STADIUM' || type === 'ARENA'))
+
+/** A match has the pitch in the middle; anything else, a stage at one end and the floor in front. */
+function stadium(names: string[], category?: Category): Plan {
   const bowl: Ring = { cx: 195, cy: 212, a: 82, b: 116, n: 2.7 }
-  const onPitch = names.includes('Césped')
+  const concert = category ? category !== 'SPORT' : names.includes('Césped')
   return {
     kind: 'STADIUM', width: 390, height: 424,
-    decor: onPitch ? [] : [{ kind: 'pitch', box: [137, 122, 116, 180] }],
+    decor: concert ? [{ kind: 'stage', box: [143, 114, 104, 30] }] : [{ kind: 'pitch', box: [137, 122, 116, 180] }],
     sections: [
-      ...(onPitch ? [floor('Césped', 138, 122, 252, 302, 14)] : []),
+      ...(concert ? [floor('Césped', 138, 152, 252, 306, 14)] : []),
       ...ringSections(bowl, 'Grada Baja', 101, 12, 0, 44),
       ...ringSections(bowl, 'Grada Alta', 201, 16, 49, 94),
     ],
   }
 }
 
-function arena(): Plan {
+function arena(_names: string[], category?: Category): Plan {
   const bowl: Ring = { cx: 195, cy: 190, a: 88, b: 126, n: 4 }
   const [start, end] = [-0.27 * Math.PI, 1.27 * Math.PI]
   return {
     kind: 'ARENA', width: 390, height: 416,
-    decor: [{ kind: 'stage', box: [120, 46, 150, 34] }],
+    decor: category === 'SPORT' ? [{ kind: 'pitch', box: [135, 98, 120, 196] }] : [{ kind: 'stage', box: [120, 46, 150, 34] }],
     sections: [
-      floor('Pista', 119, 92, 271, 304, 36),
+      ...(category === 'SPORT' ? [] : [floor('Pista', 119, 92, 271, 304, 36)]),
       ...ringSections(bowl, 'Grada Baja', 101, 13, 0, 44, start, end),
       ...ringSections(bowl, 'Grada Alta', 201, 17, 49, 94, start, end),
     ],
@@ -190,7 +195,7 @@ function generic(names: string[]): Plan {
   }
 }
 
-const TEMPLATES: Record<VenueType, (names: string[]) => Plan> = {
+const TEMPLATES: Record<VenueType, (names: string[], category?: Category) => Plan> = {
   STADIUM: stadium, ARENA: arena, ROUND_ARENA: roundArena, THEATRE: theatre, CLUB: club, FESTIVAL: festival,
 }
 
@@ -208,11 +213,32 @@ function lying(plan: Plan): Plan {
   }
 }
 
-export function planFor(type: VenueType | undefined, zoneNames: string[], narrow: boolean): Plan {
-  const template = type ? TEMPLATES[type](zoneNames) : null
+export function planFor(type: VenueType | undefined, zoneNames: string[], narrow: boolean, category?: Category): Plan {
+  const template = type ? TEMPLATES[type](zoneNames, category) : null
   const fits = template && zoneNames.every((name) => template.sections.some((s) => s.name === name))
   const plan = fits ? template : generic(zoneNames)
   return !narrow && plan.kind === 'STADIUM' ? lying(plan) : plan
+}
+
+/** What people look at: the stage, the pitch or the floor in the middle. */
+export type Facing = 'stage' | 'pitch' | 'floor'
+
+export function facingOf(plan: Plan): Facing {
+  const kinds = plan.decor.map((d) => d.kind)
+  return kinds.includes('pitch') ? 'pitch' : kinds.includes('ring') ? 'floor' : 'stage'
+}
+
+/**
+ * How much the seats of a section turn to look at the stage on the same plan, in degrees clockwise: 0 has it above,
+ * 90 on the right. In steps of 15, so that the rows stay readable.
+ */
+export function turnOf(plan: Plan, sectionName: string): number {
+  const section = plan.sections.find((s) => s.name === sectionName)
+  const target = plan.decor.find((d) => d.kind !== 'bars')
+  if (!section || !target) return 0
+  const [x, y, w, h] = target.box
+  const degrees = (Math.atan2(x + w / 2 - section.label[0], section.label[1] - (y + h / 2)) * 180) / Math.PI
+  return Math.round(degrees / 15) * 15 || 0
 }
 
 /** Where the button of a section goes, in percent of the plan box, and the clip-path that gives it its shape. */

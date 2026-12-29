@@ -1,4 +1,5 @@
-import { useParams } from 'react-router'
+import type { ReactNode } from 'react'
+import { Link, useParams } from 'react-router'
 import { booking, catalog } from '../api/endpoints'
 import type { Availability, EventDetail } from '../api/types'
 import { useAuth } from '../app/AuthProvider'
@@ -13,6 +14,7 @@ import { useNow } from '../hooks/useNow'
 import { useQuery } from '../hooks/useQuery'
 import { opensIn } from '../lib/countdown'
 import { coverFor } from '../lib/covers'
+import { durationText } from '../lib/format'
 import { availabilityLevel, priceBands, toneOf, zoneGroups } from '../lib/zones'
 import { NotFoundPage } from './ErrorPages'
 
@@ -28,7 +30,7 @@ async function loadEvent(id: string, buyer: boolean, signal: AbortSignal) {
   return { event, availability, purchase, unfinished: reservations.find((r) => r.eventId === event.id) }
 }
 
-type Sale = 'notYet' | 'open' | 'closed'
+export type Sale = 'notYet' | 'open' | 'closed'
 
 function ZoneRows({ event, availability, sale }: { event: EventDetail; availability: Availability[]; sale: Sale }) {
   const { t, price } = useI18n()
@@ -87,6 +89,49 @@ function OpeningCountdown({ saleOpensAt, now }: { saleOpensAt: string; now: numb
   )
 }
 
+/** The dates of the event: each one is bought on its own page. */
+function Dates({ event }: { event: EventDetail }) {
+  const { t, date } = useI18n()
+  const functions = event.functions ?? []
+  if (functions.length < 2) return null
+  return (
+    <nav className="dates" aria-label={t('event.dates')}>
+      <p className="muted">{t('event.chooseDate', { count: functions.length })}</p>
+      <ul className="chips">
+        {functions.map((f) => (
+          <li key={f.id}><Link to={`/eventos/${f.id}`} replace className="chip chip--filter" aria-current={f.id === event.id ? 'page' : undefined}>{date(f.startsAt)}</Link></li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+
+/** The page of an event as buyers see it; `children` is what they can do with it. The administrator's preview is the same one. */
+export function EventSheet({ event, availability, sale, now, children }: {
+  event: EventDetail; availability: Availability[]; sale: Sale; now: number; children?: ReactNode
+}) {
+  const { t, date } = useI18n()
+  return (
+    <>
+      <img className="event__cover" src={coverFor(event.category, event.cover)} alt="" width={1600} height={900} />
+      <div className="event__body">
+        <header className="event__header">
+          <p className="event__date">{date(event.startsAt)}</p>
+          <h1 className="event__title">{event.name}</h1>
+          <p className="muted">{event.venue.name}{event.durationMinutes && <> · {t('event.lasts', { time: durationText(event.durationMinutes) })}</>}</p>
+        </header>
+        <Dates event={event} />
+        <section className="event__zones card">
+          <h2 className="h3">{t('event.zones')}</h2>
+          <ZoneRows event={event} availability={availability} sale={sale} />
+        </section>
+        {sale === 'notYet' && <OpeningCountdown saleOpensAt={event.saleOpensAt} now={now} />}
+        {children}
+      </div>
+    </>
+  )
+}
+
 export default function EventPage() {
   const { eventId = '' } = useParams()
   const { t, price, date, error: errorText } = useI18n()
@@ -112,19 +157,8 @@ export default function EventPage() {
 
   return (
     <article className="event">
-      <BackLink to="/" />
-      <img className="event__cover" src={coverFor(event.category)} alt="" width={1600} height={900} />
-      <div className="event__body">
-        <header className="event__header">
-          <p className="event__date">{date(event.startsAt)}</p>
-          <h1 className="event__title">{event.name}</h1>
-          <p className="muted">{event.venue.name}</p>
-        </header>
-        <section className="event__zones card">
-          <h2 className="h3">{t('event.zones')}</h2>
-          <ZoneRows event={event} availability={availability} sale={sale} />
-        </section>
-        {sale === 'notYet' && <OpeningCountdown saleOpensAt={event.saleOpensAt} now={now} />}
+      <BackLink to="/eventos" />
+      <EventSheet event={event} availability={availability} sale={sale} now={now}>
         <div className="event__buy">
             <p className="muted">{t('event.fromFinal', { price: price(minPrice) })}</p>
             {bought && (
@@ -140,9 +174,10 @@ export default function EventPage() {
             {open && soldOut && !bought && !unfinished && <Button block disabled>{t('catalog.soldOut')}</Button>}
             {open && !soldOut && <p className="muted">{t('event.openUntil', { date: date(event.saleClosesAt) })}</p>}
             {sale === 'closed' && !unfinished && <Button variant="secondary" block disabled>{t('event.closed')}</Button>}
+            {sale === 'notYet' && <ButtonLink to={`/eventos/${event.id}/plano`} variant="quiet" block><Icon name="seat" size={18} />{t('event.seePlan')}</ButtonLink>}
             {sale === 'notYet' && <Button variant="secondary" block disabled>{t('event.availableAt', { date: date(event.saleOpensAt) })}</Button>}
         </div>
-      </div>
+      </EventSheet>
     </article>
   )
 }

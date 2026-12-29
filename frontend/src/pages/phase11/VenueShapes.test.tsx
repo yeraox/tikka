@@ -42,6 +42,7 @@ describe('Every demo venue has its own plan (case 27)', () => {
 function theMatch(availability: Record<number, [number, number]>) {
   session(buyer)
   anEvent({
+    category: 'SPORT',
     venue: { id: 3, name: 'Estadio Municipal', type: 'STADIUM' },
     zones: match.map((name, i) => ({ id: 300 + i, name, type: 'SEATED', price: 55 })),
   }, availability)

@@ -14,7 +14,7 @@ describe('Back buttons (case 17)', () => {
     const { user, router } = renderApp('/eventos/1')
     await user.click(await screen.findByRole('link', { name: 'Volver' }))
 
-    expect(router.state.location.pathname).toBe('/')
+    expect(router.state.location.pathname).toBe('/eventos')
   })
 
   it('the preferences go back to the event', async () => {

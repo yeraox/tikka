@@ -14,7 +14,7 @@ describe('Catalogue filters (case 12)', () => {
     session(null)
     catalogList(events)
 
-    const { user } = renderApp('/')
+    const { user } = renderApp('/eventos')
     await user.click(await screen.findByRole('button', { name: 'Música' }))
 
     const list = screen.getByRole('list', { name: 'Eventos' })
@@ -26,8 +26,9 @@ describe('Catalogue filters (case 12)', () => {
     session(null)
     catalogList(events)
 
-    const { user } = renderApp('/')
+    const { user } = renderApp('/eventos')
     await user.click(await screen.findByRole('button', { name: 'Música' }))
+    await user.click(screen.getByRole('button', { name: 'Filtros' }))
     await user.click(screen.getByRole('button', { name: 'Salas' }))
 
     const list = screen.getByRole('list', { name: 'Eventos' })
@@ -39,8 +40,9 @@ describe('Catalogue filters (case 12)', () => {
     session(null)
     catalogList(events)
 
-    const { user } = renderApp('/')
+    const { user } = renderApp('/eventos')
     await user.click(await screen.findByRole('button', { name: 'Deporte' }))
+    await user.click(screen.getByRole('button', { name: 'Filtros' }))
     await user.click(screen.getByRole('button', { name: 'Salas' }))
 
     expect(screen.getByText('Ningún evento encaja con estos filtros.')).toBeInTheDocument()

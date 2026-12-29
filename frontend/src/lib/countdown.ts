@@ -46,3 +46,6 @@ export function opensIn(saleOpensAt: string, now: number): OpensIn {
     open: total === 0,
   }
 }
+
+/** The date of a purchase is changed up to 48 hours before the old one and the new one, as in the backend. */
+export const canChangeDate = (startsAt: string, now: number) => Date.parse(startsAt) - now > 48 * 3_600_000

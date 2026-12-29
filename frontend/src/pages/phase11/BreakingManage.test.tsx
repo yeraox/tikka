@@ -65,8 +65,8 @@ describe('The hours of the event form', () => {
     }
   })
 
-  it('changing only the name of an approved event does not move its sale by some seconds', async () => {
-    const event = managed({ status: 'APPROVED', saleOpensAt: '2027-02-01T11:00:37.123456Z', saleClosesAt: '2027-02-01T13:00:37.123456Z', startsAt: '2027-03-01T19:00:41.5Z' })
+  it('changing only the name of a rejected event does not move its sale by some seconds', async () => {
+    const event = managed({ status: 'REJECTED', saleOpensAt: '2027-02-01T11:00:37.123456Z', saleClosesAt: '2027-02-01T13:00:37.123456Z', startsAt: '2027-03-01T19:00:41.5Z' })
     session(organizerAccount)
     let sent: EventRequest | undefined
     server.use(

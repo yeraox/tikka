@@ -6,13 +6,13 @@ import { server } from '../../test/server'
 import { http, HttpResponse } from 'msw'
 
 describe('Home for each role (case 11)', () => {
-  it('a buyer starts at the catalogue', async () => {
+  it('a buyer starts at the home page', async () => {
     session(buyer)
     catalogList([card()])
 
     renderApp('/')
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Eventos' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Entradas para lo que viene' })).toBeInTheDocument()
   })
 
   it('an organizer starts at their events and sees neither the catalogue nor buying', async () => {

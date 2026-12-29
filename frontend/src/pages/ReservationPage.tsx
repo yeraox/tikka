@@ -44,7 +44,7 @@ export default function ReservationPage() {
           <ErrorState message={t('res.gone')} />
           <div className="stack stack--narrow">
             <ButtonLink to="/entradas" block>{t('order.seeTickets')}</ButtonLink>
-            <ButtonLink to="/" variant="quiet" block>{t('order.toCatalog')}</ButtonLink>
+            <ButtonLink to="/eventos" variant="quiet" block>{t('order.toCatalog')}</ButtonLink>
           </div>
         </>
       )

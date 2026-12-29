@@ -52,7 +52,7 @@ export default function OrderPage() {
         <h1 className="h2" role="status">{t('order.processing')}</h1>
         <p className="muted">{t('order.safe')}</p>
         <p className="card chip--static">{price(order.amount)}</p>
-        <ButtonLink to="/" variant="quiet">{t('order.later')}</ButtonLink>
+        <ButtonLink to="/eventos" variant="quiet">{t('order.later')}</ButtonLink>
       </section>
     )
   }
@@ -65,7 +65,7 @@ export default function OrderPage() {
         <p className="muted">{t('order.paidText', { event: order.tickets[0]?.eventName ?? '' })}</p>
         <div className="stack stack--narrow">
           <ButtonLink to="/entradas" block>{t('order.seeTickets')}</ButtonLink>
-          <ButtonLink to="/" variant="quiet" block>{t('order.toCatalog')}</ButtonLink>
+          <ButtonLink to="/eventos" variant="quiet" block>{t('order.toCatalog')}</ButtonLink>
         </div>
       </section>
     )
@@ -79,7 +79,7 @@ export default function OrderPage() {
       <p className="muted">{refunded ? t('order.refundedText') : t('order.releasedText')}</p>
       <div className="stack stack--narrow">
         <ButtonLink to={`/eventos/${order.eventId}/plazas`} block>{t('order.chooseOther')}</ButtonLink>
-        <ButtonLink to="/" variant="quiet" block>{t('order.toCatalog')}</ButtonLink>
+        <ButtonLink to="/eventos" variant="quiet" block>{t('order.toCatalog')}</ButtonLink>
       </div>
     </section>
   )

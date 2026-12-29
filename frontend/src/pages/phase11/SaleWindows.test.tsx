@@ -65,7 +65,7 @@ describe('Buyers see when the sale ends (case 39)', () => {
       card({ id: 3, name: 'Lleno', saleState: 'SOLD_OUT' }),
     ])
 
-    renderApp('/')
+    renderApp('/eventos')
 
     expect(await screen.findByRole('link', { name: /Abierto.*En venta/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Cerrado.*Venta cerrada/ })).toBeInTheDocument()
@@ -132,7 +132,7 @@ describe('Opening the sale again (case 42)', () => {
     expect(await form.findByRole('alert')).toHaveTextContent('La venta coincide con la de otro evento o está a menos de 30 minutos de ella.')
   })
 
-  it('once it has closed without sales it says so, and the list leads to it', async () => {
+  it('once it has closed without sales the list leads to it', async () => {
     organizing(managed({ sales: { sold: 0, capacity: 100, revenue: '0.00' } }), managed({ id: 8, name: 'Gala', saleClosesAt: at(60) }))
 
     const { user } = renderApp('/organizador')
@@ -140,8 +140,7 @@ describe('Opening the sale again (case 42)', () => {
     expect(links).toHaveLength(1)
     await user.click(links[0])
 
-    expect(await screen.findByText('La venta ha terminado: puedes abrirla otra vez, o cambiar el nombre y la fecha.')).toBeInTheDocument()
-    expect(screen.queryByText(/Con la venta abierta/)).not.toBeInTheDocument()
+    expect(await screen.findByRole('form', { name: 'Volver a abrir la venta' })).toBeInTheDocument()
   })
 
   it.each([
@@ -153,18 +152,17 @@ describe('Opening the sale again (case 42)', () => {
 
     renderApp('/organizador/eventos/7')
 
-    expect(await screen.findByLabelText('Nombre')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
     expect(screen.queryByRole('form', { name: 'Volver a abrir la venta' })).not.toBeInTheDocument()
   })
 
-  it('with a ticket sold the event cannot be changed and it says why', async () => {
+  it('with a ticket sold the event cannot be changed and it says what was sold', async () => {
     organizing(managed({ saleClosesAt: at(60) }))
 
     renderApp('/organizador/eventos/7')
 
-    expect(await screen.findByLabelText('Nombre')).toBeDisabled()
-    expect(screen.getByLabelText('Fecha y hora')).toBeDisabled()
-    expect(screen.getByText('Ya hay entradas vendidas: el evento no se puede cambiar.')).toBeInTheDocument()
+    expect(await screen.findByText('12 de 100')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Guardar borrador' })).not.toBeInTheDocument()
   })
 })

@@ -21,12 +21,13 @@ function AccountMenu() {
   const [open, setOpen] = useState(false)
   // Native popover where the browser has it (light dismiss, top layer); a plain hidden panel otherwise.
   const native = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype
-  const toggle = () => (native ? menu.current?.togglePopover() : setOpen((o) => !o))
   const close = () => (native ? menu.current?.hidePopover() : setOpen(false))
 
   return (
     <>
-      <button type="button" className="topbar__icon" aria-label={t('nav.menu')} aria-expanded={open} aria-controls="account-menu" onClick={toggle}>
+      <button type="button" className="topbar__icon" aria-label={t('nav.menu')} aria-expanded={open} aria-controls="account-menu"
+        // The browser opens and closes it: with a click of ours, light dismiss would close it first and we would open it again.
+        popoverTarget="account-menu" onClick={native ? undefined : () => setOpen((o) => !o)}>
         <Icon name={account ? 'user' : 'menu'} size={22} />
       </button>
       <div
@@ -39,6 +40,7 @@ function AccountMenu() {
       >
         {account && (
           <div className="menu__who">
+            {account.displayName && <span className="b">{account.displayName}</span>}
             <span className="menu__email">{account.email}</span>
           </div>
         )}
@@ -46,6 +48,7 @@ function AccountMenu() {
           {navOf(account).filter((item) => item.to !== '/').map((item) => (
             <Link key={item.to} to={item.to} onClick={close}><Icon name={item.icon} />{t(item.label)}</Link>
           ))}
+          {account && <Link to="/cuenta" onClick={close}><Icon name="user" />{t('nav.profile')}</Link>}
         </nav>
         <fieldset className="menu__group">
           <legend><Icon name="globe" size={16} />{t('lang.label')}</legend>

@@ -29,15 +29,18 @@ export function navOf(account: Account | null): NavItem[] {
       return [
         { to: '/admin', label: 'nav.admin', icon: 'review', end: true },
         { to: '/admin/organizadores', label: 'nav.organizers', icon: 'users' },
+        { to: '/admin/sistema', label: 'nav.system', icon: 'pulse' },
       ]
     case 'BUYER':
       return [
-        { to: '/', label: 'nav.events', icon: 'grid', end: true },
+        { to: '/', label: 'nav.home', icon: 'home', end: true },
+        { to: '/eventos', label: 'nav.events', icon: 'grid', end: true },
         { to: '/entradas', label: 'nav.tickets', icon: 'ticket' },
       ]
     default:
       return [
-        { to: '/', label: 'nav.events', icon: 'grid', end: true },
+        { to: '/', label: 'nav.home', icon: 'home', end: true },
+        { to: '/eventos', label: 'nav.events', icon: 'grid', end: true },
         { to: '/acceso', label: 'nav.signIn', icon: 'user' },
       ]
   }

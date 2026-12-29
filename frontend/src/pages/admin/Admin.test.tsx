@@ -56,7 +56,7 @@ describe('Admin (case 17)', () => {
     expect(await screen.findByText('Evento rechazado.')).toBeInTheDocument()
   })
 
-  it('names the event whose sale opens less than an hour apart', async () => {
+  it('names the event whose sale is less than 30 minutes apart', async () => {
     session(adminAccount)
     queue()
     server.use(http.post('*/api/admin/events/7/approve', () =>
@@ -66,7 +66,7 @@ describe('Admin (case 17)', () => {
     await user.click(await screen.findByRole('button', { name: /Noches de Cámara/ }))
     await user.click(await screen.findByRole('button', { name: 'Aprobar' }))
 
-    expect(await screen.findByText(/menos de 1 hora de «Final Liga de Pádel»/)).toBeInTheDocument()
+    expect(await screen.findByText(/la de «Final Liga de Pádel» o está a menos de 30 minutos/)).toBeInTheDocument()
   })
 
   it('granting the organizer role explains an unknown account and an administrator', async () => {

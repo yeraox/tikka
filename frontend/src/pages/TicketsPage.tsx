@@ -25,7 +25,7 @@ function EmptyTickets() {
       </svg>
       <h2 className="h2">{t('tickets.empty')}</h2>
       <p className="muted">{t('tickets.emptyText')}</p>
-      <ButtonLink to="/">{t('tickets.browse')}</ButtonLink>
+      <ButtonLink to="/eventos">{t('tickets.browse')}</ButtonLink>
     </div>
   )
 }
@@ -59,6 +59,7 @@ function Purchase({ tickets }: { tickets: Ticket[] }) {
               </li>
             ))}
           </ul>
+          <Link to={`/entradas/compra/${first.orderId}`} className="purchase__all">{tickets.length > 1 ? t('tickets.together', { count: tickets.length }) : t('tickets.purchase')}</Link>
         </div>
       </TicketShape>
     </li>
@@ -89,6 +90,30 @@ function Section({ title, groups }: { title: string; groups: ReturnType<typeof g
   )
 }
 
+/** Purchases whose money was given back, with the reason if the event was cancelled. */
+function Refunds() {
+  const { t, date, price } = useI18n()
+  // Something extra: the tickets are seen all the same without it.
+  const refunds = useQuery(orders.refunds, [])
+  const id = useId()
+  if (!refunds.data?.length) return null
+  return (
+    <section aria-labelledby={id} className="ticket-section">
+      <h2 id={id} className="ticket-section__title">{t('tickets.refunded')}</h2>
+      <ul className="refunds">
+        {refunds.data.map((r) => (
+          <li key={r.orderId} className="card">
+            <p className="b">{r.eventName}</p>
+            <p className="muted">{date(r.startsAt)} · {t(r.quantity === 1 ? 'seats.ticketsOne' : 'seats.tickets', { count: r.quantity })}</p>
+            <p>{t('tickets.givenBack', { amount: price(r.amount) })}</p>
+            {r.reason && <p className="muted">{t('tickets.cancelled', { reason: r.reason })}</p>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export default function TicketsPage() {
   const { t, error } = useI18n()
   const now = useNow(60_000)
@@ -105,6 +130,7 @@ export default function TicketsPage() {
       {query.data?.length === 0 && <EmptyTickets />}
       <Section title={t('tickets.upcoming')} groups={groups.filter((g) => !isPast(g))} />
       <Section title={t('tickets.past')} groups={groups.filter(isPast).reverse()} />
+      <Refunds />
     </section>
   )
 }

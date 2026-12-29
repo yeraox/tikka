@@ -363,7 +363,7 @@ fieldset.card.form > legend + * { clear: left; }
 }
 .field textarea { padding: var(--s3); min-height: 120px; resize: vertical; }
 .field input:hover, .field select:hover, .field textarea:hover { border-color: var(--ink-2); }
-input:disabled, select:disabled, textarea:disabled { background: var(--surface-sunk); color: var(--ink-2); }
+input:disabled, select:disabled, textarea:disabled, .field input:disabled, .field select:disabled { background: var(--surface-sunk); color: var(--ink-2); }
 [aria-invalid='true'] { border-color: var(--error) !important; }
 .input--short { max-width: 9rem; }
 

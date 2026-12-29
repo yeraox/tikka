@@ -34,6 +34,10 @@ const PATHS = {
   star: <path d="M12 3.5l2.6 5.5 5.9.7-4.4 4 1.2 5.9L12 16.7l-5.3 2.9 1.2-5.9-4.4-4 5.9-.7z" fill="currentColor" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   pin: <><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.4" /></>,
+  pulse: <path d="M3 12.5h4l2.5-7 5 13 2.5-6H21" />,
+  home: <path d="M4 11.2L12 4.5l8 6.7V20h-5.5v-5.5h-5V20H4z" />,
+  calendar: <><rect x="4" y="5.5" width="16" height="14.5" rx="2" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M8 14h.1M12 14h.1M16 14h.1" /></>,
+  print: <><path d="M7 8.5V3.5h10v5M7 17H4.5V10a1.5 1.5 0 0 1 1.5-1.5h12a1.5 1.5 0 0 1 1.5 1.5v7H17" /><path d="M7 14h10v6.5H7z" /></>,
   seat: <><path d="M7.2 13V6.3A2.8 2.8 0 0 1 10 3.5h4a2.8 2.8 0 0 1 2.8 2.8V13" /><rect x="3.5" y="10" width="3.4" height="8" rx="1.5" /><rect x="17.1" y="10" width="3.4" height="8" rx="1.5" /><path d="M6.9 13.2h10.2v4.6H6.9zM8.5 18v2.5M15.5 18v2.5" /></>,
 }
 

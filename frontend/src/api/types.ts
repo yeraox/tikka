@@ -7,6 +7,7 @@ export interface Account {
   id: number
   email: string
   role: Role
+  displayName?: string | null
 }
 
 export interface EventSummary {
@@ -17,6 +18,8 @@ export interface EventSummary {
   saleClosesAt: string
   /** Added in phase 10; older backends omit it (treated as OTHER). */
   category?: Category
+  /** Chosen by the organizer in the gallery (lib/covers.ts); without one, that of its category. */
+  cover?: string | null
 }
 
 export interface Zone {
@@ -39,6 +42,9 @@ export interface EventDetail extends EventSummary {
   venue: VenueRef
   zones: Zone[]
   purchaseLimit?: number
+  durationMinutes?: number
+  /** Every date of the event, this one included; each one is an event of its own to buy in. */
+  functions?: { id: number; startsAt: string }[]
 }
 
 export const DEFAULT_PURCHASE_LIMIT = 4
@@ -50,6 +56,9 @@ export interface EventCard extends EventSummary {
   venue: VenueRef
   minPrice: number | null
   saleState: SaleState
+  /** How many dates are left, and the last one. */
+  functions?: number
+  lastStartsAt?: string
 }
 
 export interface ZoneAvailability {
@@ -130,6 +139,23 @@ export interface Ticket {
   zoneName: string
   row: string | null
   number: number | null
+  durationMinutes?: number
+  category?: Category
+  cover?: string | null
+  venueName?: string
+  venueType?: VenueType
+  zoneId?: number
+  seatId?: number | null
+}
+
+/** A purchase whose money was given back; `reason` is that of the organizer who cancelled the event. */
+export interface Refund {
+  orderId: string
+  eventName: string
+  startsAt: string
+  quantity: number
+  amount: string
+  reason: string | null
 }
 
 export type OrderStatus = 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED' | 'REFUNDED'
@@ -147,7 +173,25 @@ export interface Order {
   tickets: Ticket[]
 }
 
-export type EventStatus = 'DRAFT' | 'IN_REVIEW' | 'APPROVED' | 'REJECTED'
+export type EventStatus = 'DRAFT' | 'IN_REVIEW' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
+
+/** What an organizer asks to change in an approved event. */
+export interface Change {
+  reason: string
+  name: string
+  starts: string[]
+  prices: Record<string, number>
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN'
+  answer: string | null
+  askedAt: string
+}
+
+export interface ChangeRequest {
+  name: string
+  starts: string[]
+  prices: { zoneId: number; price: string }[]
+  reason: string
+}
 
 export interface ManagedZone {
   zoneId: number
@@ -171,12 +215,28 @@ export interface ManagedEvent {
   /** Paid tickets, places on sale and what they brought in. */
   sales: { sold: number; capacity: number; revenue: string }
   category?: Category
+  cover?: string | null
+  durationMinutes?: number
+  functions?: { id: number; startsAt: string; sold: number; capacity: number }[]
+  cancellationReason?: string | null
+  reopened?: boolean
+  change?: Change | null
   zones: ManagedZone[]
 }
+
+export interface ZoneSales { functionId: number; zoneId: number; sold: number; revenue: string; capacity: number }
+
+export interface Taken { startsAt: string; endsAt: string }
+
+/** The hours that others have taken, without saying who. */
+export interface Occupancy { sales: Taken[]; venue: Taken[] }
 
 export interface Venue {
   id: number
   name: string
+  type?: VenueType
+  /** The kinds of event that it hosts; all of them if it does not say. */
+  categories?: Category[]
   zones: { id: number; name: string; type: 'SEATED' | 'GENERAL' }[]
 }
 
@@ -188,6 +248,9 @@ export interface EventRequest {
   saleClosesAt: string
   purchaseLimit: number
   category: Category
+  durationMinutes: number
+  otherDates: string[]
+  cover: string | null
   zones: { zoneId: number; price: string; capacity: number | null }[]
 }
 
@@ -202,8 +265,38 @@ export interface ReviewSummary {
   status: EventStatus
 }
 
-export interface ReviewDetail extends Omit<ManagedEvent, 'category' | 'sales'> {
+export interface HistoryEntry { action: string; reason: string | null; by: string; at: string }
+
+export interface ReviewDetail extends Omit<ManagedEvent, 'sales'> {
   organizerEmail: string
+  history?: HistoryEntry[]
+}
+
+export interface SaleGlance { id: number; name: string; opensAt: string; closesAt: string; sold: number; capacity: number }
+
+export interface AdminSummary {
+  inReview: number
+  outOfTime: number
+  changes: number
+  saleNow: SaleGlance | null
+  nextSale: SaleGlance | null
+  soldToday: number
+  revenueToday: string
+}
+
+export interface OrganizerRow {
+  id: number
+  email: string
+  displayName: string | null
+  lastSeenAt: string | null
+  events: Partial<Record<EventStatus, number>>
+}
+
+export interface SystemStatus {
+  checkedAt: string
+  services: { name: string; up: boolean; millis: number }[]
+  payments: { inProgress: number; unanswered: number; declinedToday: number; refundedToday: number }
+  invariants: { rule: string; broken: number }[]
 }
 
 export interface Granted {

@@ -14,6 +14,8 @@ interface Auth {
   signOut: () => Promise<void>
   /** Asks again who is signed in. */
   check: () => void
+  /** After changing something of one's own account. */
+  update: (account: Account) => void
 }
 
 const AuthContext = createContext<Auth | null>(null)
@@ -46,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const comeBack = () => {
       if (document.visibilityState !== 'visible') return
       auth.me().then((me) => {
-        setAccount((now) => (now?.id === me.id && now.role === me.role ? now : me))
+        setAccount((now) => (now?.id === me.id && now.role === me.role && now.displayName === me.displayName ? now : me))
         setStatus('signed-in')
       }).catch(() => undefined)
     }
@@ -81,7 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('anonymous')
   }, [])
 
-  const value = useMemo(() => ({ status, account, signIn, register, signOut, check }), [status, account, signIn, register, signOut, check])
+  const value = useMemo(() => ({ status, account, signIn, register, signOut, check, update: setAccount }), [status, account, signIn, register, signOut, check])
   return <AuthContext value={value}>{children}</AuthContext>
 }
 

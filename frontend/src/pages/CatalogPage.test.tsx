@@ -21,7 +21,7 @@ describe('Catalog (case 6)', () => {
     const soldOut = anEvent({ id: 3, name: 'Ópera: La Traviata' }, { 11: [100, 0], 12: [80, 0], 13: [200, 0] })
     catalog([onSale, soon, soldOut], [3])
 
-    renderApp('/')
+    renderApp('/eventos')
 
     const first = await screen.findByRole('link', { name: /Noches de Cámara/ })
     expect(within(first).getByText('En venta')).toBeInTheDocument()
@@ -35,7 +35,7 @@ describe('Catalog (case 6)', () => {
     session(null)
     catalog([])
 
-    renderApp('/')
+    renderApp('/eventos')
 
     expect(await screen.findByText('No hay eventos a la venta ahora mismo.')).toBeInTheDocument()
   })
@@ -53,7 +53,7 @@ describe('Catalog (case 6)', () => {
       }),
     )
 
-    const { user } = renderApp('/')
+    const { user } = renderApp('/eventos')
     await user.click(await screen.findByRole('button', { name: 'Reintentar' }))
 
     expect(await screen.findByRole('link', { name: /Noches de Cámara/ })).toBeInTheDocument()

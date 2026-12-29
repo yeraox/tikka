@@ -70,20 +70,21 @@ describe('Organizer (case 16)', () => {
       venueId: 5, name: 'Noches de Cámara', category: 'MUSIC', purchaseLimit: 4,
       startsAt: new Date('2027-03-01T20:00').toISOString(), saleOpensAt: new Date('2027-02-01T12:00').toISOString(),
       saleClosesAt: new Date('2027-02-01T14:00').toISOString(),
+      durationMinutes: 120, otherDates: [], cover: null,
       zones: [{ zoneId: 11, price: '58.00', capacity: null }],
     })
   })
 
-  it('with the sale open, prices are locked and it says why', async () => {
+  it('with the sale open nothing can be changed and it says why', async () => {
     session(organizerAccount)
     server.use(http.get('*/api/organizer/venues', () => HttpResponse.json(venues)))
     server.use(http.get('*/api/organizer/events/7', () => HttpResponse.json(managed({ status: 'APPROVED', saleOpensAt: at(-60) }))))
 
     renderApp('/organizador/eventos/7')
 
-    expect(await screen.findByText('Con la venta abierta solo puedes cambiar el nombre y la fecha.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Precio de Platea (€)')).toBeDisabled()
-    expect(screen.getByLabelText('Nombre')).toBeEnabled()
+    expect(await screen.findByText('Aprobado: lo que se aprobó ya no se cambia.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Precio de Platea (€)')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument()
   })
 
   it('a draft can be sent to review', async () => {

@@ -55,3 +55,16 @@ export function zoneGroups(zones: Zone[], availability: Availability[] = []): Zo
   })
   return [...groups.values()].map((g) => (g.count === 1 ? { ...g, name: zones.find((z) => standOf(z.name) === g.name)!.name } : g))
 }
+
+/** "Grada Baja 101, 106–108": sections of one stand on one line. */
+export function sectionsLabel(names: string[]): string {
+  const numbers = names.map((name) => / (\d+)$/.exec(name)?.[1]).filter((n) => n !== undefined).map(Number).sort((a, b) => a - b)
+  if (numbers.length === 0) return names[0]
+  const ranges: [number, number][] = []
+  for (const n of numbers) {
+    const last = ranges.at(-1)
+    if (last && n === last[1] + 1) last[1] = n
+    else ranges.push([n, n])
+  }
+  return `${standOf(names[0])} ${ranges.map(([from, to]) => (from === to ? from : `${from}–${to}`)).join(', ')}`
+}

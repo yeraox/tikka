@@ -32,7 +32,7 @@ export function NotFoundPage() {
       <h1 className="h2">{t('error.notFound')}</h1>
       <p className="muted">{t('error.notFoundText')}</p>
       <div className="stack stack--narrow">
-        <ButtonLink to="/" block>{t('error.toCatalog')}</ButtonLink>
+        <ButtonLink to="/eventos" block>{t('error.toCatalog')}</ButtonLink>
         <Button variant="quiet" onClick={() => navigate(-1)}>{t('nav.back')}</Button>
       </div>
     </section>

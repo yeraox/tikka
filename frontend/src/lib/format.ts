@@ -36,3 +36,9 @@ export function formatTime(iso: string, lang: Lang): string {
   const p = parts(iso, lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   return `${p('hour')}:${p('minute')}`
 }
+
+/** "2 h 30 min", "45 min": how long an event lasts. */
+export function durationText(minutes: number): string {
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60]
+  return [hours && `${hours} h`, rest && `${rest} min`].filter(Boolean).join(' ')
+}

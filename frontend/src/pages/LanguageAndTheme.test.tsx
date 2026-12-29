@@ -10,7 +10,7 @@ describe('Language and theme (case 15)', () => {
     session(null)
     server.use(http.get('*/api/events', () => HttpResponse.json([])))
 
-    const { user } = renderApp('/')
+    const { user } = renderApp('/eventos')
     await user.click(await screen.findByRole('button', { name: 'Menú de cuenta' }))
     await user.click(await screen.findByRole('radio', { name: 'EN' }))
 

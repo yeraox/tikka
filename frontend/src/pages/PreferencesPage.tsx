@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { booking, catalog } from '../api/endpoints'
 import { DEFAULT_PURCHASE_LIMIT } from '../api/types'
+import { useAuth } from '../app/AuthProvider'
 import { useI18n } from '../app/I18nProvider'
 import { BackLink } from '../components/BackLink'
 import { Button } from '../components/Button'
@@ -11,6 +12,7 @@ import { ErrorState, Loading } from '../components/StateMessage'
 import { Stepper } from '../components/Stepper'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useQuery } from '../hooks/useQuery'
+import { rememberChoice, rememberedChoice } from '../lib/purchaseChoice'
 import { priceBands, toneOf, zoneGroups } from '../lib/zones'
 
 export default function PreferencesPage() {
@@ -21,9 +23,11 @@ export default function PreferencesPage() {
     (signal) => Promise.all([catalog.event(eventId, signal), booking.purchase(eventId, signal)]),
     [eventId],
   )
-  const [quantity, setQuantity] = useState(2)
-  const [budget, setBudget] = useState<number | null>(null)
-  const [accessible, setAccessible] = useState(false)
+  const { account } = useAuth()
+  const [before] = useState(() => rememberedChoice(account?.id, eventId))
+  const [quantity, setQuantity] = useState(before?.quantity ?? 2)
+  const [budget, setBudget] = useState<number | null>(before?.budget ?? null)
+  const [accessible, setAccessible] = useState(before?.accessible ?? false)
   useDocumentTitle(t('prefs.title'))
 
   if (query.status === 'error') return <ErrorState message={errorText(query.error.code)} onRetry={query.reload} />
@@ -41,6 +45,7 @@ export default function PreferencesPage() {
   const count = Math.min(quantity, limit)
 
   const next = () => {
+    if (account) rememberChoice(account.id, event.id, { quantity: count, budget: perTicket, accessible })
     const params = new URLSearchParams({ cantidad: String(count), presupuesto: String(perTicket), accesible: accessible ? '1' : '0' })
     navigate(`/eventos/${event.id}/plazas?${params}`)
   }

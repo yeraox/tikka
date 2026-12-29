@@ -16,7 +16,7 @@ describe('My tickets and ticket detail (case 14)', () => {
     renderApp('/entradas')
 
     expect(await screen.findByRole('heading', { name: 'Aún no tienes entradas' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ver eventos' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Ver eventos' })).toHaveAttribute('href', '/eventos')
   })
 
   it('groups the tickets by event and shows each code', async () => {
