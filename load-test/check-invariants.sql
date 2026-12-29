@@ -53,3 +53,10 @@ JOIN event e ON e.id = o.event_id
 WHERE o.status IN ('PENDING', 'PAID')
 GROUP BY o.card_fingerprint, o.event_id, e.purchase_limit
 HAVING sum(o.quantity) > e.purchase_limit;
+
+-- 7. An account with more than one purchase, paid or pending, in the same event.
+SELECT account_id, event_id, count(*) AS orders
+FROM orders
+WHERE status IN ('PENDING', 'PAID')
+GROUP BY account_id, event_id
+HAVING count(*) > 1;

@@ -12,8 +12,10 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import com.tikka.ReadableText;
 import com.tikka.account.AccountPrincipal;
 import com.tikka.catalog.CatalogLookup;
 import com.tikka.order.EventSales;
@@ -36,10 +38,10 @@ import org.springframework.web.bind.annotation.RestController;
 class OrganizerController {
 
 	record ZoneRequest(@NotNull Long zoneId, @NotNull @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal price,
-			Integer capacity) {
+			@Max(100_000) Integer capacity) {
 	}
 
-	record EventRequest(@NotNull Long venueId, @NotBlank @Size(max = 150) String name, @NotNull Instant startsAt,
+	record EventRequest(@NotNull Long venueId, @NotBlank @Size(max = 150) @Pattern(regexp = ReadableText.LINE) String name, @NotNull Instant startsAt,
 			@NotNull Instant saleOpensAt, @NotNull Instant saleClosesAt, @NotNull @Min(1) @Max(10) Integer purchaseLimit,
 			@NotEmpty List<@NotNull @Valid ZoneRequest> zones, String category) {
 

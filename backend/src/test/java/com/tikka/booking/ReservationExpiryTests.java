@@ -121,17 +121,19 @@ class ReservationExpiryTests extends BookingApiTest {
 		assertThat(myReservations(ana)).hasStatusOk().bodyJson().extractingPath("$").asArray().isEmpty();
 	}
 
+	// Case 71
 	@Test
-	void anExpiredReservationNoLongerCountsTowardsTheTwoActiveReservations() {
-		SeatedEvent second = seatedEvent(3);
-		GeneralEvent third = generalEvent(5);
+	void onceTheActiveReservationExpiresAnotherEventCanBeReserved() {
 		MvcTestResult first = reserve(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(0)));
-		reserved(ana, second.eventId(), seatsBody(second.zoneId(), second.seat(0)));
-		assertProblem(reserve(ana, third.eventId(), quantityBody(third.zoneId(), 1)),
+		assertThat(first).hasStatus(201);
+		saleIsOver(show.eventId());
+		GeneralEvent second = generalEvent(5);
+		saleIsOpen(second.eventId());
+		assertProblem(reserve(ana, second.eventId(), quantityBody(second.zoneId(), 1)),
 				409, "TOO_MANY_ACTIVE_RESERVATIONS");
 		waitUntilAfter(expiresAt(first), CLEARLY_EXPIRED);
 
-		assertThat(reserve(ana, third.eventId(), quantityBody(third.zoneId(), 1))).hasStatus(201);
+		assertThat(reserve(ana, second.eventId(), quantityBody(second.zoneId(), 1))).hasStatus(201);
 	}
 
 	@Test

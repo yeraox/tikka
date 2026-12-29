@@ -29,6 +29,19 @@ class SeatAvailabilityTests extends BookingApiTest {
 		assertThat(seat.get("companionSeatId")).isNull();
 	}
 
+	// Phase 11, case 82
+	@Test
+	void theSeatListSaysTheBlockOfEachSeatSoTheAisleIsKnown() {
+		SeatedEvent show = seatedEvent(4);
+		fixtures.aisleAfter(show.zoneId(), "A", 3);
+
+		MvcTestResult seats = seatList(show.eventId(), show.zoneId());
+
+		assertThat(seatById(seats, show.seat(0))).containsEntry("block", 1);
+		assertThat(seatById(seats, show.seat(2))).containsEntry("block", 1);
+		assertThat(seatById(seats, show.seat(3))).containsEntry("block", 2);
+	}
+
 	@Test
 	void anAccessibleSeatIsListedAsAccessibleWithItsCompanionSeat() {
 		long venue = fixtures.venue("Teatro");

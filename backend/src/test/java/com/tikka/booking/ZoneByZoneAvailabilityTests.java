@@ -121,9 +121,9 @@ class ZoneByZoneAvailabilityTests extends PaymentApiTest {
 	@Test
 	void heldAndSoldPlacesInEveryZoneAreCountedSeparately() {
 		payAndSettle(ana, reserved(ana, show, seatsBody(stalls, stallSeats[0], stallSeats[1], stallSeats[2])));
-		reserved(ana, show, seatsBody(stalls, stallSeats[3]));
+		reserved(newBuyer(), show, seatsBody(stalls, stallSeats[3]));
 		payAndSettle(bob, reserved(bob, show, seatsBody(balcony, balconySeats[0])));
-		reserved(bob, show, seatsBody(balcony, balconySeats[1]));
+		reserved(newBuyer(), show, seatsBody(balcony, balconySeats[1]));
 		reserved(newBuyer(), show, quantityBody(floor, 4));
 
 		assertZone(show, stalls, 5, 1);

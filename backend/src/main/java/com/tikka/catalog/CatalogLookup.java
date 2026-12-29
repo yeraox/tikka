@@ -41,13 +41,13 @@ public class CatalogLookup {
 			String organizerEmail, List<ZoneDetail> zones) {
 	}
 
-	/** A seat; {@code companionOfSeatId} is the accessible seat this one accompanies, if any. */
-	public record SeatInfo(long id, String row, int number, double x, double y, boolean accessible,
+	/** A seat; those of a row in the same {@code block} have no aisle between them; {@code companionOfSeatId} is the accessible seat this one accompanies, if any. */
+	public record SeatInfo(long id, String row, int number, int block, double x, double y, boolean accessible,
 			Long companionSeatId, Long companionOfSeatId) {
 	}
 
 	private static final String SEAT_COLUMNS = """
-			SELECT s.id, s.row_label, s.number, s.x, s.y, s.accessible, s.companion_seat_id,
+			SELECT s.id, s.row_label, s.number, s.block, s.x, s.y, s.accessible, s.companion_seat_id,
 			       (SELECT a.id FROM seat a WHERE a.companion_seat_id = s.id) AS companion_of
 			FROM seat s""";
 
@@ -112,7 +112,7 @@ public class CatalogLookup {
 	}
 
 	private static SeatInfo seat(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
-		return new SeatInfo(rs.getLong("id"), rs.getString("row_label"), rs.getInt("number"), rs.getDouble("x"),
+		return new SeatInfo(rs.getLong("id"), rs.getString("row_label"), rs.getInt("number"), rs.getInt("block"), rs.getDouble("x"),
 				rs.getDouble("y"), rs.getBoolean("accessible"), (Long) rs.getObject("companion_seat_id"),
 				(Long) rs.getObject("companion_of"));
 	}

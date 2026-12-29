@@ -1,6 +1,6 @@
-// The load test of Tikka (docs/fases/fase-9.md): 1,000 buyers rush two events at the same moment.
-//   event "Carga A": 500 numbered seats (buyers take 1 or 2 at random)
-//   event "Carga B": a general zone of 200 places (buyers take 1 to 4)
+// The load test of Tikka (docs/fases/fase-9.md): 1,000 buyers rush the event "Carga A" at the same moment.
+//   500 numbered seats (buyers take 1 or 2 at random) and a floor of 200 places (buyers take 1 to 4).
+//   There is one purchase per account: one buyer in five wants the floor, the rest want seats and settle for the floor.
 // MODE=smoke runs 50 buyers to check the scripts; MODE=warmup runs 300 (to warm the JVMs up before the
 // real thing, like a deployed instance would be); MODE=full (default) runs 1,000.
 import http from 'k6/http';
@@ -18,7 +18,7 @@ const CROWD = PROFILE !== 'stampede';
 const PASSWORD = 'load-password';
 const DECLINING_CARD = '4000000000000002'; // the simulated gateway rejects it
 const DECLINING_BUYERS = 4; // ids 1..4 start with it (a card may hold 4 places per event)
-const MAX_ATTEMPTS = 5; // reservation attempts per buyer and event; the rate limit is 10 a minute
+const MAX_ATTEMPTS = 5; // attempts to reserve seats per buyer; the rate limit is 10 a minute
 
 const unexpected = new Counter('unexpected_status'); // an answer no buyer should ever get
 const unresolved = new Counter('orders_unresolved'); // an order still pending when the buyer gave up
@@ -69,17 +69,15 @@ function post(path, body, name) {
 }
 
 export function setup() {
-  const events = http.get(`${BASE}/api/events`).json();
-  const find = (name) => events.find((e) => e.name === name);
-  const a = find('Carga A');
-  const b = find('Carga B');
-  if (!a || !b) {
-    throw new Error('The events "Carga A" and "Carga B" are missing: run load-test/seed.sql');
+  const event = http.get(`${BASE}/api/events`).json().find((e) => e.name === 'Carga A');
+  if (!event) {
+    throw new Error('The event "Carga A" is missing: run load-test/seed.sql');
   }
-  const zoneOf = (id) => http.get(`${BASE}/api/events/${id}`).json().zones[0].id;
-  const zoneA = zoneOf(a.id);
-  const seats = http.get(`${BASE}/api/events/${a.id}/zones/${zoneA}/seats`).json().map((s) => s.id);
-  return { a: a.id, zoneA, seats, b: b.id, zoneB: zoneOf(b.id), gun: Date.now() + GUN_DELAY_MS };
+  const zones = http.get(`${BASE}/api/events/${event.id}`).json().zones;
+  const stalls = zones.find((z) => z.type === 'SEATED').id;
+  const floor = zones.find((z) => z.type === 'GENERAL').id;
+  const seats = http.get(`${BASE}/api/events/${event.id}/zones/${stalls}/seats`).json().map((s) => s.id);
+  return { event: event.id, stalls, floor, seats, gun: Date.now() + GUN_DELAY_MS };
 }
 
 function card(id) {
@@ -127,17 +125,14 @@ function checkout(eventId) {
   return expect(post(`/api/events/${eventId}/checkout`, null, 'checkout'), [200], 'checkout');
 }
 
-/** Buys seats of event A: random seats, other ones when somebody was faster. */
+/** Buys random seats, other ones when somebody was faster. Returns false if the buyer ends without any. */
 function buySeats(data, id) {
-  if (!checkout(data.a)) {
-    return;
-  }
   let candidates = data.seats.slice();
   const declining = id <= DECLINING_BUYERS;
   const quantity = declining ? 1 : 1 + Math.floor(Math.random() * 2);
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const seatIds = pick(candidates, quantity);
-    const res = post(`/api/events/${data.a}/reservations`, { zoneId: data.zoneA, seatIds }, 'reserve');
+    const res = post(`/api/events/${data.event}/reservations`, { zoneId: data.stalls, seatIds }, 'reserve');
     if (res.status === 201) {
       const first = declining ? DECLINING_CARD : card(id);
       let status = pay(res.json().id, first);
@@ -147,14 +142,14 @@ function buySeats(data, id) {
           retriesPaid.add(1);
         }
       }
-      check(status, { 'order of A resolved as paid': (s) => s === 'PAID' });
+      check(status, { 'order of seats resolved as paid': (s) => s === 'PAID' });
       if (status === 'PAID') {
         seatsPaid.add(quantity);
       }
-      return;
+      return true;
     }
-    if (!expect(res, [409], 'reserve A')) {
-      return;
+    if (!expect(res, [409], 'reserve seats')) {
+      return true;
     }
     seatConflicts.add(1);
     if (CROWD) {
@@ -163,27 +158,25 @@ function buySeats(data, id) {
     const gone = res.json().unavailableSeatIds || seatIds;
     candidates = candidates.filter((s) => !gone.includes(s));
     if (candidates.length === 0) {
-      return;
+      return false;
     }
   }
+  return false;
 }
 
-/** Buys places of the general zone of event B until it is full. */
+/** Buys places of the floor until it is full. */
 function buyPlaces(data, id) {
-  if (!checkout(data.b)) {
-    return;
-  }
   const quantity = 1 + Math.floor(Math.random() * 4);
-  const res = post(`/api/events/${data.b}/reservations`, { zoneId: data.zoneB, quantity }, 'reserve');
+  const res = post(`/api/events/${data.event}/reservations`, { zoneId: data.floor, quantity }, 'reserve');
   if (res.status === 409) {
     seatConflicts.add(1); // ZONE_FULL: normal once it is sold out
     return;
   }
-  if (!expect(res, [201], 'reserve B')) {
+  if (!expect(res, [201], 'reserve places')) {
     return;
   }
   const status = pay(res.json().id, card(id));
-  check(status, { 'order of B resolved as paid': (s) => s === 'PAID' });
+  check(status, { 'order of places resolved as paid': (s) => s === 'PAID' });
   if (status === 'PAID') {
     seatsPaid.add(quantity);
   }
@@ -205,8 +198,12 @@ export default function (data) {
   if (CROWD) {
     sleep(Math.random() * 5);
   }
-  buySeats(data, id);
-  buyPlaces(data, id);
+  if (!checkout(data.event)) {
+    return;
+  }
+  if (id % 5 === 0 || !buySeats(data, id)) {
+    buyPlaces(data, id);
+  }
 }
 
 export function handleSummary(data) {

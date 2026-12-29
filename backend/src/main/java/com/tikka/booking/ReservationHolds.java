@@ -17,6 +17,11 @@ public class ReservationHolds implements HoldsRestorer {
 		this.store = store;
 	}
 
+	/** Whether the account has a purchase half-way, held or being paid. */
+	public boolean hasLive(long accountId) {
+		return !store.mine(accountId).isEmpty();
+	}
+
 	/** Stops the timer and keeps the places held. 404 if it is not mine or has gone, 409 if already being paid. */
 	public HeldReservation freezeForPayment(long accountId, String reservationId) {
 		RedisReservations.Answer answer = store.freeze(reservationId, accountId);

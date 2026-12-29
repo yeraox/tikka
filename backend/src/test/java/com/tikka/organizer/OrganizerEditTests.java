@@ -154,19 +154,116 @@ class OrganizerEditTests extends ManagementApiTest {
 	// Phase 11, sale windows
 	@Test
 	void theClosingChangesUntilTheSaleOpensAndIsLockedAfter() {
-		long id = approved(ana, boss, validBody(venue));
+		EventBody body = validBody(venue);
+		long id = approved(ana, boss, body.withSale(body.saleOpensAt(), body.saleOpensAt().plus(1, ChronoUnit.HOURS)));
 		EventBody now = currentBody(id);
-		Instant later = now.saleOpensAt().plus(5, ChronoUnit.HOURS);
+		Instant later = now.saleOpensAt().plus(2, ChronoUnit.HOURS);
 
 		assertThat(edit(id, now.withSale(now.saleOpensAt(), later))).hasStatusOk();
 		assertThat(currentBody(id).saleClosesAt()).isEqualTo(later);
 
-		saleOpenedAt(id, Instant.now().minus(1, ChronoUnit.HOURS).truncatedTo(ChronoUnit.SECONDS));
+		Instant opened = Instant.now().minus(30, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.SECONDS);
+		fixtures.saleWindow(id, opened, opened.plus(1, ChronoUnit.HOURS));
 		EventBody open = currentBody(id);
-		MvcTestResult result = edit(id, open.withSale(open.saleOpensAt(), open.saleClosesAt().plus(1, ChronoUnit.HOURS)));
+		MvcTestResult result = edit(id, open.withSale(open.saleOpensAt(), open.saleClosesAt().plus(30, ChronoUnit.MINUTES)));
 		assertThat(result).hasStatus(409);
 		assertThat(code(result)).isEqualTo("SALE_OPEN_LOCKED");
 		assertThat(currentBody(id).saleClosesAt()).isEqualTo(open.saleClosesAt());
+	}
+
+	// ---------------------------------------------------------------- phase 11, cases 66 and 69: the new closing
+
+	private static Instant minutesAfter(Instant moment, long minutes) {
+		return moment.plus(minutes, ChronoUnit.MINUTES);
+	}
+
+	/** The body of an event that sells for an hour. */
+	private EventBody anHourOfSale() {
+		EventBody body = validBody(venue);
+		return body.withSale(body.saleOpensAt(), minutesAfter(body.saleOpensAt(), 60));
+	}
+
+	/** An approved event that opens those minutes after the opening of the other one. */
+	private long approvedOpening(EventBody other, long minutes) {
+		return approved(ana, boss, validBody(venue).withSaleOpensAt(minutesAfter(other.saleOpensAt(), minutes)));
+	}
+
+	private MvcTestResult closeAfter(long id, long minutes) {
+		EventBody now = currentBody(id);
+		return edit(id, now.withName("Another closing").withSale(now.saleOpensAt(), minutesAfter(now.saleOpensAt(), minutes)));
+	}
+
+	/** Returns the refusal. */
+	private MvcTestResult assertUnchangedBy(long id, java.util.function.Supplier<MvcTestResult> refusedEdit, int status, String code) {
+		String before = body(get(ana, "/api/organizer/events/{id}", id));
+
+		MvcTestResult result = refusedEdit.get();
+
+		assertThat(result).hasStatus(status);
+		assertThat(code(result)).isEqualTo(code);
+		assertThat(body(get(ana, "/api/organizer/events/{id}", id))).isEqualTo(before);
+		return result;
+	}
+
+	// Case 66
+	@Test
+	void anEditCannotMakeTheSaleLongerThanTwoHours() {
+		long approved = approved(ana, boss, anHourOfSale());
+		long draft = draft(ana, anHourOfSale());
+
+		for (long id : new long[] { approved, draft }) {
+			assertUnchangedBy(id, () -> closeAfter(id, 121), 400, "SALE_TOO_LONG");
+			assertThat(closeAfter(id, 120)).hasStatusOk();
+		}
+	}
+
+	// Case 69
+	@Test
+	void theClosingOfAnApprovedEventStaysThirtyMinutesAwayFromTheNextApprovedSale() {
+		EventBody body = anHourOfSale();
+		long id = approved(ana, boss, body);
+		long next = approvedOpening(body, 120);
+
+		MvcTestResult refused = assertUnchangedBy(id, () -> closeAfter(id, 91), 409, "SALE_OPENING_TOO_CLOSE");
+		assertThat(longOf(refused, "$.conflictingEventId")).isEqualTo(next);
+
+		assertThat(closeAfter(id, 90)).hasStatusOk();
+		assertThat(currentBody(id).saleClosesAt()).isEqualTo(minutesAfter(body.saleOpensAt(), 90));
+	}
+
+	// Case 69
+	@Test
+	void theClosingOfAnApprovedEventCannotReachTheNextApprovedSale() {
+		EventBody body = anHourOfSale();
+		long id = approved(ana, boss, body);
+		approvedOpening(body, 100);
+
+		assertUnchangedBy(id, () -> closeAfter(id, 120), 409, "SALE_OPENING_TOO_CLOSE");
+	}
+
+	// Case 69
+	@Test
+	void aSaleThatIsNotApprovedDoesNotLimitTheClosing() {
+		EventBody body = anHourOfSale();
+		long id = approved(ana, boss, body);
+		inReview(ana, validBody(venue).withSaleOpensAt(minutesAfter(body.saleOpensAt(), 90)));
+
+		assertThat(closeAfter(id, 120)).hasStatusOk();
+	}
+
+	// Case 69
+	/** Sales approved under older rules can be closer than 30 minutes: SQL stands for them. */
+	@Test
+	void withASaleAlreadyTooCloseTheClosingCanStayOrComeForwardButNotGetCloser() {
+		EventBody body = anHourOfSale();
+		long id = approved(ana, boss, body);
+		long next = approved(ana, boss, validBody(venue));
+		saleOpenedAt(next, minutesAfter(body.saleOpensAt(), 70));
+
+		assertUnchangedBy(id, () -> closeAfter(id, 65), 409, "SALE_OPENING_TOO_CLOSE");
+		assertThat(edit(id, currentBody(id).withName("Same closing"))).hasStatusOk();
+		assertThat(closeAfter(id, 50)).hasStatusOk();
+		assertThat(currentBody(id).saleClosesAt()).isEqualTo(minutesAfter(body.saleOpensAt(), 50));
 	}
 
 	// ---------------------------------------------------------------- case 21

@@ -131,7 +131,7 @@ class Recommender {
 			row.sort(Comparator.comparingInt(SeatInfo::number));
 			for (int start = 0; start + wanted.quantity() <= row.size(); start++) {
 				List<SeatInfo> group = row.subList(start, start + wanted.quantity());
-				if (!consecutive(group) || (wanted.accessible() && !validAccessibleGroup(group))) {
+				if (!together(group) || (wanted.accessible() && !validAccessibleGroup(group))) {
 					continue;
 				}
 				BigDecimal x = average(group, true), y = average(group, false);
@@ -155,9 +155,11 @@ class Recommender {
 		return accessibleWanted == special;
 	}
 
-	private static boolean consecutive(List<SeatInfo> group) {
+	/** One next to the other: consecutive numbers with no aisle in between. */
+	private static boolean together(List<SeatInfo> group) {
 		for (int i = 1; i < group.size(); i++) {
-			if (group.get(i).number() != group.get(i - 1).number() + 1) {
+			SeatInfo seat = group.get(i), previous = group.get(i - 1);
+			if (seat.number() != previous.number() + 1 || seat.block() != previous.block()) {
 				return false;
 			}
 		}

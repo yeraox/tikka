@@ -27,8 +27,9 @@ class SalesSummaryTests extends ManagementApiTest {
 		event = approved(ana, admin(), validBody(venue));
 	}
 
+	/** Each order is of another buyer: an account buys once per event. */
 	private void order(long zone, int quantity, String amount, String status) {
-		UUID id = fixtures.order(fixtures.accountId(ana.email()), event, zone, quantity, status);
+		UUID id = fixtures.order(buyer().id(), event, zone, quantity, status);
 		jdbc.update("UPDATE orders SET amount = ?::numeric WHERE id = ?", amount, id);
 	}
 

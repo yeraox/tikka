@@ -56,17 +56,15 @@ class MyStreamExpiryTests extends RealtimeApiTest {
 
 	@Test
 	void eachExpiredReservationOfMineNotifiesWithItsOwnIds() {
-		SeatedEvent other = seatedEvent(3);
 		SseClient mine = streamOf(ana);
 		String first = reserved(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(0)));
+		assertExpired(mine.next(), first, show.eventId());
+
+		saleIsOver(show.eventId());
+		SeatedEvent other = seatedEvent(3);
+		saleIsOpen(other.eventId());
 		String second = reserved(ana, other.eventId(), seatsBody(other.zoneId(), other.seat(0)));
-
-		Event one = mine.next();
-		Event two = mine.next();
-
-		var byReservation = java.util.Map.of(one.text("$.reservationId"), one, two.text("$.reservationId"), two);
-		assertExpired(byReservation.get(first), first, show.eventId());
-		assertExpired(byReservation.get(second), second, other.eventId());
+		assertExpired(mine.next(), second, other.eventId());
 	}
 
 	@Test

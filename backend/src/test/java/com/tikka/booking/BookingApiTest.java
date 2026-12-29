@@ -128,7 +128,7 @@ public abstract class BookingApiTest extends IntegrationTest {
 		return new SeatedEvent(venue, event, zone, seatIds);
 	}
 
-	/** A second event in the same venue and zone, so the same seats exist in two events. */
+	/** A second event in the same venue and zone, so the same seats exist in two events. They are sold in turns. */
 	protected SeatedEvent anotherEventInTheSameVenue(SeatedEvent show) {
 		return openSale(show.venueId(), show.zoneId(), show.seatIds());
 	}
@@ -139,6 +139,18 @@ public abstract class BookingApiTest extends IntegrationTest {
 		long event = fixtures.approvedEvent(venue, "Event " + System.nanoTime(), 30);
 		fixtures.eventZone(event, zone, "30.00", capacity);
 		return new GeneralEvent(venue, event, zone, capacity);
+	}
+
+	// ---------------------------------------------------------------- one sale at a time
+
+	/** Time passes: the sale of the event finished days ago. Its reservations are not touched. */
+	protected void saleIsOver(long eventId) {
+		fixtures.saleIsOver(eventId);
+	}
+
+	/** Time passes: the sale of the event opened a minute ago, and any other is over. */
+	protected void saleIsOpen(long eventId) {
+		fixtures.onSale(eventId);
 	}
 
 	// ---------------------------------------------------------------- request bodies
@@ -165,8 +177,9 @@ public abstract class BookingApiTest extends IntegrationTest {
 
 	// ---------------------------------------------------------------- purchase session (checkout)
 
-	/** Opens (or returns) the buyer's purchase session for the event: POST /api/events/{id}/checkout. */
+	/** Opens (or returns) the buyer's purchase session for the event, during its sale: POST /api/events/{id}/checkout. */
 	protected MvcTestResult checkout(Buyer buyer, long eventId) {
+		fixtures.visit(eventId);
 		return mvc.perform(as(buyer, mvc.post().uri("/api/events/{eventId}/checkout", eventId)));
 	}
 
@@ -180,6 +193,7 @@ public abstract class BookingApiTest extends IntegrationTest {
 	}
 
 	protected MockMvcRequestBuilder reserveWithoutCheckoutRequest(Buyer buyer, long eventId, String body) {
+		fixtures.visit(eventId);
 		return as(buyer, mvc.post().uri("/api/events/{eventId}/reservations", eventId))
 				.contentType(MediaType.APPLICATION_JSON).content(body);
 	}

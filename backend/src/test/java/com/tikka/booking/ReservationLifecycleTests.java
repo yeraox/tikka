@@ -42,15 +42,13 @@ class ReservationLifecycleTests extends BookingApiTest {
 	}
 
 	@Test
-	void listingMyReservationsShowsTheActiveOnes() {
-		SeatedEvent other = seatedEvent(3);
-		String first = reserved(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(0)));
-		String second = reserved(ana, other.eventId(), seatsBody(other.zoneId(), other.seat(0)));
+	void listingMyReservationsShowsTheActiveOne() {
+		String active = reserved(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(0)));
 
 		MvcTestResult mine = myReservations(ana);
 
 		assertThat(mine).hasStatusOk();
-		assertThat(texts(mine, "$[*].id")).containsExactlyInAnyOrder(first, second);
+		assertThat(texts(mine, "$[*].id")).containsExactly(active);
 	}
 
 	@Test
@@ -64,10 +62,12 @@ class ReservationLifecycleTests extends BookingApiTest {
 
 	@Test
 	void aReleasedReservationIsNotListed() {
-		SeatedEvent other = seatedEvent(3);
 		String released = reserved(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(0)));
-		String kept = reserved(ana, other.eventId(), seatsBody(other.zoneId(), other.seat(0)));
 		assertThat(release(ana, released)).hasStatus(204);
+		saleIsOver(show.eventId());
+		SeatedEvent other = seatedEvent(3);
+		saleIsOpen(other.eventId());
+		String kept = reserved(ana, other.eventId(), seatsBody(other.zoneId(), other.seat(0)));
 
 		assertThat(texts(myReservations(ana), "$[*].id")).containsExactly(kept);
 	}

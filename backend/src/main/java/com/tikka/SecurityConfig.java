@@ -4,6 +4,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import java.io.IOException;
 
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -63,6 +64,8 @@ class SecurityConfig {
 	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 		return http
 				.authorizeHttpRequests(requests -> requests
+						// an error is told as it is, not as a missing session
+						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 						// buying is for buyers only: organizers and administrators get 403
 						.requestMatchers(HttpMethod.POST, "/api/events/*/checkout", "/api/events/*/reservations").hasRole("BUYER")
 						.requestMatchers(HttpMethod.DELETE, "/api/events/*/checkout").hasRole("BUYER")

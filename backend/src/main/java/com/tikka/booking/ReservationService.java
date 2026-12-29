@@ -43,6 +43,9 @@ class ReservationService {
 
 	Checkout checkout(long account, long eventId) {
 		onSale(eventId);
+		if (alreadyBought(account, eventId) > 0) {
+			throw new ApiException(HttpStatus.CONFLICT, "ALREADY_PURCHASED_IN_EVENT");
+		}
 		RedisReservations.Answer answer = store.checkout(account, eventId, properties.duration());
 		return new Checkout(eventId, Instant.ofEpochMilli(Long.parseLong(answer.text(0))), "1".equals(answer.text(1)));
 	}
@@ -103,7 +106,10 @@ class ReservationService {
 		return view(account, id);
 	}
 
-	/** What a buyer has in an event: the limit, what they bought (pending or paid), what they hold and what remains. */
+	/**
+	 * What a buyer has in an event: the limit, what they bought (pending or paid), what they hold and what remains.
+	 * There is one purchase per account and event: once bought, nothing remains.
+	 */
 	record Purchase(int purchaseLimit, int bought, int held, int remaining) {
 	}
 
@@ -114,7 +120,7 @@ class ReservationService {
 		// A reservation being paid already has its pending order counted as bought.
 		int held = mine(account).stream().filter(r -> r.eventId() == eventId && "HELD".equals(r.status()))
 				.mapToInt(ReservationView::quantity).sum();
-		int remaining = Math.max(0, event.purchaseLimit() - boughtPlaces - held);
+		int remaining = boughtPlaces > 0 ? 0 : Math.max(0, event.purchaseLimit() - held);
 		return new Purchase(event.purchaseLimit(), boughtPlaces, held, remaining);
 	}
 
@@ -151,10 +157,14 @@ class ReservationService {
 		}
 	}
 
+	/** Far above any purchase limit: a longer list is not a selection, and is not looked up. */
+	private static final int LONGEST_SELECTION = 100;
+
 	/** Validates a numbered-zone selection against the zone's real seats and the accessibility rules. */
 	private List<Long> checkedSeats(ZoneInfo zone, Request request) {
 		List<Long> seatIds = request.seatIds();
-		if (request.quantity() != null || seatIds == null || seatIds.isEmpty() || seatIds.contains(null)
+		if (request.quantity() != null || seatIds == null || seatIds.isEmpty() || seatIds.size() > LONGEST_SELECTION
+				|| seatIds.contains(null)
 				|| new HashSet<>(seatIds).size() != seatIds.size()) {
 			throw invalidSelection();
 		}

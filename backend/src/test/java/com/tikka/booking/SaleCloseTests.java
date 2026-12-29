@@ -35,6 +35,7 @@ class SaleCloseTests extends PaymentApiTest {
 	}
 
 	private void closesAt(long eventId, Instant instant) {
+		fixtures.visit(eventId);
 		fixtures.saleWindow(eventId, Instant.now().minus(3, ChronoUnit.HOURS), instant);
 	}
 
@@ -93,15 +94,17 @@ class SaleCloseTests extends PaymentApiTest {
 
 	@Test
 	void aSaleClosingInOneMinuteStillSells() {
-		Instant inOneMinute = Instant.now().plus(1, ChronoUnit.MINUTES);
-		closesAt(show.eventId(), inOneMinute);
-		closesAt(party.eventId(), inOneMinute);
-
+		saleIsOver(party.eventId());
+		closesAt(show.eventId(), Instant.now().plus(1, ChronoUnit.MINUTES));
 		assertThat(checkout(ana, show.eventId()).getResponse().getStatus()).isBetween(200, 299);
 		assertThat(reserveWithoutCheckout(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(0))))
 				.hasStatus(201);
-		assertThat(checkout(ana, party.eventId()).getResponse().getStatus()).isBetween(200, 299);
-		assertThat(reserveWithoutCheckout(ana, party.eventId(), quantityBody(party.zoneId(), 2))).hasStatus(201);
+
+		saleIsOver(show.eventId());
+		closesAt(party.eventId(), Instant.now().plus(1, ChronoUnit.MINUTES));
+		Buyer bob = newBuyer();
+		assertThat(checkout(bob, party.eventId()).getResponse().getStatus()).isBetween(200, 299);
+		assertThat(reserveWithoutCheckout(bob, party.eventId(), quantityBody(party.zoneId(), 2))).hasStatus(201);
 	}
 
 	// ---------------------------------------------------------------- paying after the closing

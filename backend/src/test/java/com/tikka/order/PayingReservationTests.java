@@ -289,10 +289,11 @@ class PayingReservationTests extends OrderApiTest {
 	}
 
 	@Test
-	void afterPayingTheBuyerCanReserveAgainInTheSameEvent() {
+	void afterPayingTheBuyerCannotReserveAgainInTheSameEvent() {
 		buySeats(ana, show, 0);
 
-		assertThat(reserve(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(1)))).hasStatus(201);
+		assertProblem(reserve(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(1))),
+				409, "ALREADY_PURCHASED_IN_EVENT");
 	}
 
 	@Test

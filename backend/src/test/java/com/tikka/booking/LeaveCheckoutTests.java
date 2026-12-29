@@ -138,21 +138,35 @@ class LeaveCheckoutTests extends PaymentApiTest {
 	// Case 3
 	@Test
 	void leavingWhileTheReservationIsBeingPaidChangesNothingAndThePaymentCompletes() {
-		Instant end = expiresAt(checkout(ana, show.eventId()));
 		String reservation = reserved(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(0)));
 		// The gateway stays silent, so the reservation is surely still PAYING when the buyer leaves.
 		String orderId = payAccepted(ana, reservation, SILENT_CARD);
 		assertThat(text(view(ana, reservation), "$.status")).isEqualTo("PAYING");
-		pause();
 
 		assertThat(leave(ana, show.eventId())).hasStatus(204);
 
 		assertThat(text(view(ana, reservation), "$.status")).isEqualTo("PAYING");
-		assertSessionStillEndsAt(ana, show.eventId(), end);
 		assertThat(webhook(orderId, "APPROVED")).hasStatusOk();
 		awaitStatus(ana, orderId, "PAID");
 		assertThat(texts(order(ana, orderId), "$.tickets[*].code")).hasSize(1);
 		assertThat(seatStatuses(show.eventId(), show.zoneId())).containsEntry(show.seat(0), "SOLD");
+	}
+
+	// Case 3
+	@Test
+	void leavingWhileTheReservationIsBeingPaidKeepsTheSessionForTheRetry() {
+		String reservation = reserved(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(0)));
+		// Extended, so the session is told apart from a new one. While paying it cannot be asked for (case 58).
+		assertThat(extend(ana, reservation)).hasStatusOk();
+		String orderId = payAccepted(ana, reservation, SILENT_CARD);
+
+		assertThat(leave(ana, show.eventId())).hasStatus(204);
+
+		assertThat(webhook(orderId, "DECLINED")).hasStatusOk();
+		assertThat(text(view(ana, reservation), "$.status")).isEqualTo("HELD");
+		MvcTestResult session = checkout(ana, show.eventId());
+		assertThat(session.getResponse().getStatus()).isBetween(200, 299);
+		assertThat(flag(session, "$.extended")).isTrue();
 	}
 
 	// ---------------------------------------------------------------- nothing to end
@@ -243,15 +257,29 @@ class LeaveCheckoutTests extends PaymentApiTest {
 		assertStartsAFullSession(ana, show.eventId());
 	}
 
-	// Case 7
+	// Case 7, as changed by 57
 	@Test
-	void afterPayingLeavingEndsTheSessionAndTheBuyerCanStartAgain() {
-		Instant first = expiresAt(checkout(ana, show.eventId()));
+	void afterPayingLeavingIsAcceptedButTheBuyerCannotStartAgain() {
 		buySeats(ana, show, 0);
+
+		assertThat(leave(ana, show.eventId())).hasStatus(204);
+
+		assertProblem(checkout(ana, show.eventId()), 409, "ALREADY_PURCHASED_IN_EVENT");
+		assertProblem(reserveWithoutCheckout(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(1))),
+				409, "ALREADY_PURCHASED_IN_EVENT");
+		assertThat(seatStatuses(show.eventId(), show.zoneId())).containsEntry(show.seat(1), "FREE");
+	}
+
+	// Case 7, with a refund (59) so that the buyer may start again
+	@Test
+	void afterPayingLeavingEndsTheSessionSoARefundedBuyerStartsAFullOne() {
+		Instant first = expiresAt(checkout(ana, show.eventId()));
+		String orderId = buySeats(ana, show, 0);
 		pause();
 
 		assertThat(leave(ana, show.eventId())).hasStatus(204);
 
+		fixtures.refund(orderId);
 		Instant second = assertStartsAFullSession(ana, show.eventId());
 		assertThat(second).isAfter(first.plusSeconds(1));
 		MvcTestResult again = reserveWithoutCheckout(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(1)));

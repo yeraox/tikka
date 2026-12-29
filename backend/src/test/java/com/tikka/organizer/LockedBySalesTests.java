@@ -32,11 +32,11 @@ class LockedBySalesTests extends PaymentApiTest {
 		party = eventOnSale();
 	}
 
-	/** Three hours of sale, open since an hour ago: the event itself respects the usual rules. */
+	/** Two hours of sale, open since an hour ago: the event itself respects the usual rules. */
 	private GeneralEvent eventOnSale() {
 		GeneralEvent event = generalEvent(10);
 		Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
-		fixtures.saleWindow(event.eventId(), now.minus(1, ChronoUnit.HOURS), now.plus(2, ChronoUnit.HOURS));
+		fixtures.saleWindow(event.eventId(), now.minus(1, ChronoUnit.HOURS), now.plus(1, ChronoUnit.HOURS));
 		fixtures.organizedBy(event.eventId(), fixtures.accountId(organizer.email()));
 		return event;
 	}
@@ -158,8 +158,11 @@ class LockedBySalesTests extends PaymentApiTest {
 
 	@Test
 	void theSalesOfAnotherEventDoNotBlockEditing() {
+		saleIsOver(party.eventId());
 		GeneralEvent other = eventOnSale();
 		buyPlaces(ana, other.eventId(), other.zoneId(), 1);
+		saleIsOver(other.eventId());
+		saleIsOpen(party.eventId());
 
 		assertCanBeRenamed();
 	}

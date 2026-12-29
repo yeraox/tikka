@@ -3,6 +3,7 @@ package com.tikka.realtime;
 import com.tikka.ApiException;
 import com.tikka.account.AccountPrincipal;
 import com.tikka.catalog.CatalogLookup;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,15 +26,15 @@ class StreamController {
 
 	/** Public: changes in the availability of an event. */
 	@GetMapping(path = "/api/events/{eventId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-	SseEmitter map(@PathVariable long eventId) {
+	SseEmitter map(@PathVariable long eventId, HttpServletRequest request) {
 		catalog.approvedEvent(eventId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "EVENT_NOT_FOUND"));
-		return streams.openForEvent(eventId);
+		return streams.openForEvent(eventId, request.getRemoteAddr());
 	}
 
 	/** Notices for my account. */
 	@GetMapping(path = "/api/me/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-	SseEmitter mine(@AuthenticationPrincipal AccountPrincipal account) {
-		return streams.openForAccount(account.id());
+	SseEmitter mine(@AuthenticationPrincipal AccountPrincipal account, HttpServletRequest request) {
+		return streams.openForAccount(account.id(), request.getRemoteAddr());
 	}
 
 }

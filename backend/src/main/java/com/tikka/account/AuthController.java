@@ -1,5 +1,7 @@
 package com.tikka.account;
 
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,6 +20,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,6 +35,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/auth")
 class AuthController {
 
+	/** Bytes that BCrypt takes: with accents or emoji, 64 characters can be more. */
+	private static final int LONGEST_HASHED = 72;
+
 	private final AccountRepository accounts;
 
 	private final PasswordEncoder passwordEncoder;
@@ -39,18 +46,22 @@ class AuthController {
 
 	private final SecurityContextRepository securityContextRepository;
 
+	private final UserDetailsService userDetails;
+
 	AuthController(AccountRepository accounts, PasswordEncoder passwordEncoder,
-			AuthenticationManager authenticationManager, SecurityContextRepository securityContextRepository) {
+			AuthenticationManager authenticationManager, SecurityContextRepository securityContextRepository,
+			UserDetailsService userDetails) {
 		this.accounts = accounts;
 		this.passwordEncoder = passwordEncoder;
 		this.authenticationManager = authenticationManager;
 		this.securityContextRepository = securityContextRepository;
+		this.userDetails = userDetails;
 	}
 
 	record LoginRequest(@NotBlank String email, @NotBlank String password) {
 	}
 
-	record RegisterRequest(@NotBlank @Email String email, @NotBlank @Size(min = 8, max = 64) String password) {
+	record RegisterRequest(@NotBlank @Email @Size(max = 254) String email, @NotBlank @Size(min = 8, max = 64) String password) {
 	}
 
 	record AccountView(Long id, String email, String role) {
@@ -59,6 +70,9 @@ class AuthController {
 	@PostMapping("/register")
 	@ResponseStatus(HttpStatus.CREATED)
 	AccountView register(@Valid @RequestBody RegisterRequest request) {
+		if (request.password().getBytes(StandardCharsets.UTF_8).length > LONGEST_HASHED) {
+			throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "fields", List.of("password"));
+		}
 		String email = request.email().trim().toLowerCase(Locale.ROOT);
 		Account account;
 		try {
@@ -91,8 +105,17 @@ class AuthController {
 	}
 
 	@GetMapping("/me")
-	AccountView me(Authentication authentication) {
-		return view(authentication);
+	AccountView me(Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
+		AccountView account = view(authentication);
+		boolean sameRole = authentication.getAuthorities().stream().anyMatch(role -> role.getAuthority().equals("ROLE_" + account.role()));
+		if (!sameRole) {
+			// An administrator changed the role with the session open: the session follows, without signing in again.
+			UserDetails current = userDetails.loadUserByUsername(account.email());
+			SecurityContext context = SecurityContextHolder.createEmptyContext();
+			context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(current, null, current.getAuthorities()));
+			securityContextRepository.saveContext(context, request, response);
+		}
+		return account;
 	}
 
 	private AccountView view(Authentication authentication) {

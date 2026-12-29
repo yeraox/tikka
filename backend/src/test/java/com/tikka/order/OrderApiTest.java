@@ -85,7 +85,7 @@ abstract class OrderApiTest extends BookingApiTest {
 		long venue = fixtures.venue("Venue " + System.nanoTime());
 		long zone = fixtures.zone(venue, "Stalls", "SEATED");
 		long[] seats = fixtures.seats(zone, "A", seatCount);
-		long event = fixtures.event(venue, name, "APPROVED", startsAt, Instant.now().minus(1, ChronoUnit.DAYS));
+		long event = fixtures.approvedEvent(venue, name, startsAt);
 		fixtures.eventZone(event, zone, "50.00", seatCount);
 		return new SeatedEvent(venue, event, zone, seats);
 	}
@@ -93,7 +93,7 @@ abstract class OrderApiTest extends BookingApiTest {
 	protected GeneralEvent generalEventStartingAt(String name, Instant startsAt, int capacity) {
 		long venue = fixtures.venue("Venue " + System.nanoTime());
 		long zone = fixtures.zone(venue, "Floor", "GENERAL");
-		long event = fixtures.event(venue, name, "APPROVED", startsAt, Instant.now().minus(1, ChronoUnit.DAYS));
+		long event = fixtures.approvedEvent(venue, name, startsAt);
 		fixtures.eventZone(event, zone, "30.00", capacity);
 		return new GeneralEvent(venue, event, zone, capacity);
 	}

@@ -55,4 +55,25 @@ class ErrorResponseTests extends IntegrationTest {
 		assertProblem(post("/api/auth/register", "ana@mail.com", PASSWORD), 409, "EMAIL_ALREADY_REGISTERED");
 	}
 
+	// Phase 11, case 97: also what the framework answers before reaching a controller.
+
+	@Test
+	void anAddressThatDoesNotExistCarriesACode() {
+		assertProblem(mvc.get().uri("/api/events/1/nothing"), 404, "NOT_FOUND");
+	}
+
+	@Test
+	void aMethodThatIsNotAllowedCarriesACode() {
+		assertThat(post("/api/auth/register", "ana@mail.com", PASSWORD)).hasStatus(201);
+		var session = mvc.perform(post("/api/auth/login", "ana@mail.com", PASSWORD)).getResponse().getCookie("SESSION");
+
+		assertProblem(withCsrf(mvc.delete().uri("/api/events/1")).cookie(session), 405, "METHOD_NOT_ALLOWED");
+	}
+
+	@Test
+	void aBodyThatIsNotJsonCarriesACode() {
+		assertProblem(withCsrf(mvc.post().uri("/api/auth/login")).contentType(MediaType.APPLICATION_XML).content("<a/>"),
+				415, "UNSUPPORTED_MEDIA_TYPE");
+	}
+
 }

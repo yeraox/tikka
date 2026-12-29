@@ -14,13 +14,18 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import com.tikka.ManagementApiTest;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-/** Case 35: two approvals of events with openings too close together at the same moment: exactly one wins. */
+/** Case 35, and phase 11, case 70: two approvals at the same moment of sales that overlap or are too close: exactly one wins. */
 class ConcurrentApprovalTests extends ManagementApiTest {
 
-	@Test
-	void ofTwoSimultaneousApprovalsOfCloseOpeningsExactlyOneSucceeds() throws Exception {
+	// Case 70
+	/** Sales of two hours: the second one opens those minutes after the first one. */
+	@ParameterizedTest(name = "opening {0} minutes apart")
+	@ValueSource(longs = { 10, 100, 149 })
+	void ofTwoSimultaneousApprovalsOfCloseSalesExactlyOneSucceeds(long minutesApart) throws Exception {
 		Person ana = organizer();
 		Person boss = admin();
 		Person otherBoss = admin();
@@ -31,22 +36,25 @@ class ConcurrentApprovalTests extends ManagementApiTest {
 			for (int round = 0; round < 8; round++) {
 				Instant opens = base.plus(round * 5L, ChronoUnit.DAYS);
 				long first = inReview(ana, validBody(venue).withSaleOpensAt(opens).withStartsAt(opens.plus(20, ChronoUnit.DAYS)));
-				long second = inReview(ana, validBody(venue).withSaleOpensAt(opens.plus(10, ChronoUnit.MINUTES))
+				long second = inReview(ana, validBody(venue).withSaleOpensAt(opens.plus(minutesApart, ChronoUnit.MINUTES))
 						.withStartsAt(opens.plus(21, ChronoUnit.DAYS)));
 				CountDownLatch go = new CountDownLatch(1);
-				List<Future<Integer>> answers = new ArrayList<>();
+				List<Future<MvcTestResult>> answers = new ArrayList<>();
 				for (var attempt : List.of(new Object[] { boss, first }, new Object[] { otherBoss, second })) {
-					Callable<Integer> call = () -> {
+					Callable<MvcTestResult> call = () -> {
 						go.await();
-						return post((Person) attempt[0], "/api/admin/events/{id}/approve", null, attempt[1])
-								.getResponse().getStatus();
+						return post((Person) attempt[0], "/api/admin/events/{id}/approve", null, attempt[1]);
 					};
 					answers.add(pool.submit(call));
 				}
 				go.countDown();
 				List<Integer> statuses = new ArrayList<>();
-				for (Future<Integer> answer : answers) {
-					statuses.add(answer.get(60, TimeUnit.SECONDS));
+				for (Future<MvcTestResult> answer : answers) {
+					MvcTestResult result = answer.get(60, TimeUnit.SECONDS);
+					statuses.add(result.getResponse().getStatus());
+					if (result.getResponse().getStatus() == 409) {
+						assertThat(code(result)).isEqualTo("SALE_OPENING_TOO_CLOSE");
+					}
 				}
 
 				assertThat(statuses).as("round %d", round).containsExactlyInAnyOrder(200, 409);

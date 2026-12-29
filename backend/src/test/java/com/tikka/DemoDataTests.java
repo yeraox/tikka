@@ -82,6 +82,19 @@ class DemoDataTests extends IntegrationTest {
 		}
 	}
 
+	// Phase 11, case 83
+	@Test
+	void everyRowOfTheDemoDataHasAnAisleAndNoneSeparatesAnAccessibleSeatFromItsCompanion() {
+		demoData.load();
+
+		assertThat(jdbc.queryForObject("""
+				SELECT count(*) FROM (SELECT 1 FROM seat GROUP BY zone_id, row_label HAVING count(DISTINCT block) <> 2) r""",
+				Integer.class)).as("rows without exactly one aisle").isZero();
+		assertThat(jdbc.queryForObject("""
+				SELECT count(*) FROM seat a JOIN seat c ON c.id = a.companion_seat_id WHERE c.block <> a.block""",
+				Integer.class)).as("companions across an aisle").isZero();
+	}
+
 	@Test
 	void theAccessibleSeatsOfTheDemoDataAreInTheFirstRowOfTheirZone() {
 		demoData.load();
@@ -173,14 +186,29 @@ class DemoDataTests extends IntegrationTest {
 	@Test
 	void startingTheDemoAgainReopensItsSalesThatHadClosed() {
 		demoData.load();
-		jdbc.update("UPDATE event SET sale_opens_at = now() - interval '3 days', sale_closes_at = now() - interval '60 hours'");
+		jdbc.update("UPDATE event SET sale_opens_at = sale_opens_at - interval '90 days', sale_closes_at = sale_closes_at - interval '90 days'");
 
 		demoData.load();
 
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM event WHERE sale_opens_at <= now() AND sale_closes_at > now()",
-				Integer.class)).isGreaterThanOrEqualTo(4);
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM event WHERE sale_closes_at - sale_opens_at > interval '12 hours'",
+				Integer.class)).isOne();
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM event WHERE sale_closes_at - sale_opens_at > interval '2 hours'",
 				Integer.class)).isZero();
+	}
+
+	// Phase 11, case 101
+	@Test
+	void theSalesOfTheDemoDataLeaveHalfAnHourToOneAnotherAndOpenOnTheMinute() {
+		demoData.load();
+
+		assertThat(jdbc.queryForObject("""
+				SELECT count(*) FROM event a JOIN event b ON a.id < b.id AND a.status = 'APPROVED' AND b.status = 'APPROVED'
+				WHERE a.sale_opens_at < b.sale_closes_at + interval '30 minutes'
+				  AND b.sale_opens_at < a.sale_closes_at + interval '30 minutes'""", Integer.class)).as("sales too close").isZero();
+		assertThat(jdbc.queryForObject("""
+				SELECT count(*) FROM event WHERE sale_opens_at <> date_trunc('minute', sale_opens_at)
+				   OR sale_closes_at <> date_trunc('minute', sale_closes_at) OR starts_at <> date_trunc('minute', starts_at)""",
+				Integer.class)).as("hours with seconds").isZero();
 	}
 
 }

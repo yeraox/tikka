@@ -11,16 +11,23 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The rules about when an event can be sold: how long a sale lasts and how far apart the openings are. */
+/** The rules about when an event can be sold: how long a sale lasts, and that there is one at a time. */
 @Component
 public class SaleCalendar {
 
-	/** A sale is a rush of a few hours: if places are left, it is opened again. */
-	static final Duration LONGEST_SALE = Duration.ofHours(12);
+	/** A sale is a short rush: if places are left, it is opened again. */
+	static final Duration LONGEST_SALE = Duration.ofHours(2);
+
+	/** From the closing of a sale to the opening of the next one. */
+	static final Duration BETWEEN_SALES = Duration.ofMinutes(30);
+
+	private static final Instant EARLIEST = Instant.parse("2000-01-01T00:00:00Z");
+
+	private static final Instant LATEST = Instant.parse("9999-12-31T00:00:00Z");
 
 	static final Duration CLOSED_BEFORE_EVENT = Duration.ofHours(1);
 
-	/** One lock for everything that sets an opening for good: each is compared with all the others, so they take turns. */
+	/** One lock for everything that sets the hours of a sale for good: each is compared with all the others, so they take turns. */
 	private static final long OPENINGS_LOCK = 7_000_001L;
 
 	private final JdbcClient jdbc;
@@ -31,7 +38,8 @@ public class SaleCalendar {
 
 	/** 400 {@code INVALID_DATES} or {@code SALE_TOO_LONG} unless the sale fits before the event. */
 	public void requireValidWindow(Instant opensAt, Instant closesAt, Instant startsAt) {
-		if (!opensAt.isBefore(closesAt) || closesAt.isAfter(startsAt.minus(CLOSED_BEFORE_EVENT))) {
+		if (opensAt.isBefore(EARLIEST) || startsAt.isBefore(EARLIEST) || startsAt.isAfter(LATEST)
+				|| !opensAt.isBefore(closesAt) || closesAt.isAfter(startsAt.minus(CLOSED_BEFORE_EVENT))) {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_DATES");
 		}
 		if (Duration.between(opensAt, closesAt).compareTo(LONGEST_SALE) > 0) {
@@ -52,14 +60,15 @@ public class SaleCalendar {
 		jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(?)) locked").param(OPENINGS_LOCK).query(Integer.class).single();
 	}
 
-	/** 409 {@code SALE_OPENING_TOO_CLOSE} if another approved event opens less than an hour away. */
-	public void requireApart(long eventId, Instant opensAt) {
+	/** 409 {@code SALE_OPENING_TOO_CLOSE} if there are less than 30 minutes between this sale and that of another approved event. */
+	public void requireApart(long eventId, Instant opensAt, Instant closesAt) {
 		jdbc.sql("""
 				SELECT id FROM event
 				WHERE status = 'APPROVED' AND id <> ?
-				  AND abs(extract(epoch FROM (sale_opens_at - ?))) < 3600
-				ORDER BY id LIMIT 1""")
-				.params(eventId, Timestamp.from(opensAt)).query(Long.class).optional().ifPresent(conflict -> {
+				  AND sale_opens_at < ? AND sale_closes_at > ?
+				ORDER BY sale_opens_at LIMIT 1""")
+				.params(eventId, Timestamp.from(closesAt.plus(BETWEEN_SALES)), Timestamp.from(opensAt.minus(BETWEEN_SALES)))
+				.query(Long.class).optional().ifPresent(conflict -> {
 					throw new ApiException(HttpStatus.CONFLICT, "SALE_OPENING_TOO_CLOSE", "conflictingEventId", conflict);
 				});
 	}

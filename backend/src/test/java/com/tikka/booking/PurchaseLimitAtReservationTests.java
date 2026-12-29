@@ -7,8 +7,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 /**
- * Phase 11, cases 3, 4, 5 and 7: the per-person limit is checked when reserving, counting what was
- * already bought (PENDING and PAID orders). Earlier purchases are arranged as order rows.
+ * Phase 11, cases 3, 4, 5 and 7, as changed by cases 55, 58, 59 and 62: whoever has a PENDING or PAID order
+ * in the event cannot reserve more in it, whatever the limit. Earlier purchases are arranged as order rows.
  */
 class PurchaseLimitAtReservationTests extends BookingApiTest {
 
@@ -40,12 +40,12 @@ class PurchaseLimitAtReservationTests extends BookingApiTest {
 		fixtures.order(anaId, show.eventId(), show.zoneId(), 4, "PAID");
 
 		assertProblem(reserve(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(0))),
-				409, "PURCHASE_LIMIT_EXCEEDED");
+				409, "ALREADY_PURCHASED_IN_EVENT");
 	}
 
 	// Case 3
 	@Test
-	void theSeatRejectedForTheLimitStaysFreeForOthers() {
+	void theSeatRejectedForAnEarlierPurchaseStaysFreeForOthers() {
 		fixtures.purchaseLimit(show.eventId(), 4);
 		fixtures.order(anaId, show.eventId(), show.zoneId(), 4, "PAID");
 
@@ -57,18 +57,18 @@ class PurchaseLimitAtReservationTests extends BookingApiTest {
 
 	// Case 3
 	@Test
-	void generalPlacesRejectedForTheLimitAreNotHeld() {
+	void generalPlacesRejectedForAnEarlierPurchaseAreNotHeld() {
 		fixtures.purchaseLimit(party.eventId(), 4);
 		fixtures.order(anaId, party.eventId(), party.zoneId(), 4, "PAID");
 
-		assertProblem(reserve(ana, party.eventId(), quantityBody(party.zoneId(), 1)), 409, "PURCHASE_LIMIT_EXCEEDED");
+		assertProblem(reserve(ana, party.eventId(), quantityBody(party.zoneId(), 1)), 409, "ALREADY_PURCHASED_IN_EVENT");
 
 		assertThat(availablePlaces(party.eventId(), party.zoneId())).isEqualTo(20);
 	}
 
 	// Case 3
 	@Test
-	void purchasesInAnotherEventDoNotCountTowardsTheLimit() {
+	void purchasesInAnotherEventDoNotPreventReservingTheWholeLimit() {
 		GeneralEvent other = generalEvent(10);
 		fixtures.purchaseLimit(party.eventId(), 4);
 		fixtures.order(anaId, other.eventId(), other.zoneId(), 4, "PAID");
@@ -78,7 +78,7 @@ class PurchaseLimitAtReservationTests extends BookingApiTest {
 
 	// Case 3
 	@Test
-	void purchasesOfAnotherBuyerDoNotCountTowardsTheLimit() {
+	void purchasesOfAnotherBuyerDoNotPreventReservingTheWholeLimit() {
 		fixtures.purchaseLimit(party.eventId(), 4);
 		fixtures.order(fixtures.accountId(bob.email()), party.eventId(), party.zoneId(), 4, "PAID");
 
@@ -89,24 +89,23 @@ class PurchaseLimitAtReservationTests extends BookingApiTest {
 
 	// Case 4
 	@Test
-	void aPendingOrderThatWithTheNewReservationWouldExceedTheLimitIsRejected() {
+	void aPendingOrderPreventsReservingMoreThanWouldFitInTheLimit() {
 		fixtures.purchaseLimit(party.eventId(), 4);
 		fixtures.order(anaId, party.eventId(), party.zoneId(), 3, "PENDING");
 
-		assertProblem(reserve(ana, party.eventId(), quantityBody(party.zoneId(), 2)), 409, "PURCHASE_LIMIT_EXCEEDED");
+		assertProblem(reserve(ana, party.eventId(), quantityBody(party.zoneId(), 2)), 409, "ALREADY_PURCHASED_IN_EVENT");
 
 		assertThat(availablePlaces(party.eventId(), party.zoneId())).isEqualTo(20);
 	}
 
 	// Case 4
 	@Test
-	void pendingAndPaidOrdersAddUpTowardsTheLimit() {
+	void aPendingOrderPreventsReservingEvenWhatWouldFitInTheLimit() {
 		fixtures.purchaseLimit(show.eventId(), 4);
-		fixtures.order(anaId, show.eventId(), show.zoneId(), 2, "PAID");
 		fixtures.order(anaId, show.eventId(), show.zoneId(), 1, "PENDING");
 
 		assertProblem(reserve(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(0), show.seat(1))),
-				409, "PURCHASE_LIMIT_EXCEEDED");
+				409, "ALREADY_PURCHASED_IN_EVENT");
 
 		assertThat(seatStatuses(show.eventId(), show.zoneId())).containsEntry(show.seat(0), "FREE")
 				.containsEntry(show.seat(1), "FREE");
@@ -114,35 +113,37 @@ class PurchaseLimitAtReservationTests extends BookingApiTest {
 
 	// ---------------------------------------------------------------- case 5
 
-	// Case 5
+	// Case 5, replaced by 55
 	@Test
-	void belowTheLimitTheBuyerCanReserveExactlyTheRemainingPlaces() {
+	void belowTheLimitTheBuyerCannotReserveTheRemainingPlacesEither() {
 		fixtures.purchaseLimit(party.eventId(), 4);
 		fixtures.order(anaId, party.eventId(), party.zoneId(), 1, "PAID");
 
-		assertThat(reserve(ana, party.eventId(), quantityBody(party.zoneId(), 3))).hasStatus(201);
-		assertThat(availablePlaces(party.eventId(), party.zoneId())).isEqualTo(17);
+		assertProblem(reserve(ana, party.eventId(), quantityBody(party.zoneId(), 3)), 409, "ALREADY_PURCHASED_IN_EVENT");
+		assertThat(availablePlaces(party.eventId(), party.zoneId())).isEqualTo(20);
 	}
 
-	// Case 5
+	// Case 5, replaced by 55
 	@Test
 	void belowTheLimitOneMoreThanTheRemainingPlacesIsRejected() {
 		fixtures.purchaseLimit(party.eventId(), 4);
 		fixtures.order(anaId, party.eventId(), party.zoneId(), 1, "PAID");
 
-		assertProblem(reserve(ana, party.eventId(), quantityBody(party.zoneId(), 4)), 409, "PURCHASE_LIMIT_EXCEEDED");
+		assertProblem(reserve(ana, party.eventId(), quantityBody(party.zoneId(), 4)), 409, "ALREADY_PURCHASED_IN_EVENT");
 		assertThat(availablePlaces(party.eventId(), party.zoneId())).isEqualTo(20);
 	}
 
-	// Case 5
+	// Case 5, replaced by 55
 	@Test
-	void belowTheLimitTheBuyerCanReserveExactlyTheRemainingSeatsButNotOneMore() {
+	void belowTheLimitTheBuyerCannotReserveTheRemainingSeatsNorMore() {
 		fixtures.purchaseLimit(show.eventId(), 4);
 		fixtures.order(anaId, show.eventId(), show.zoneId(), 2, "PAID");
 
 		assertProblem(reserve(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(0), show.seat(1), show.seat(2))),
-				409, "PURCHASE_LIMIT_EXCEEDED");
-		assertThat(reserve(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(0), show.seat(1)))).hasStatus(201);
+				409, "ALREADY_PURCHASED_IN_EVENT");
+		assertProblem(reserve(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(0), show.seat(1))),
+				409, "ALREADY_PURCHASED_IN_EVENT");
+		assertThat(heldSeats(show.eventId(), show.zoneId())).isEmpty();
 	}
 
 	// Case 5
@@ -158,24 +159,22 @@ class PurchaseLimitAtReservationTests extends BookingApiTest {
 
 	// Case 7
 	@Test
-	void theBuyerSeesTheLimitWhatTheyBoughtWhatTheyHoldAndWhatRemains() {
+	void theBuyerSeesTheLimitWhatTheyHoldAndWhatRemains() {
 		fixtures.purchaseLimit(party.eventId(), 6);
-		fixtures.order(anaId, party.eventId(), party.zoneId(), 2, "PAID");
-		fixtures.order(anaId, party.eventId(), party.zoneId(), 1, "PENDING");
 		reserved(ana, party.eventId(), quantityBody(party.zoneId(), 2));
 
 		assertThat(purchaseStatus(ana, party.eventId())).hasStatusOk().bodyJson()
-				.isLenientlyEqualTo("{\"purchaseLimit\": 6, \"bought\": 3, \"held\": 2, \"remaining\": 1}");
+				.isLenientlyEqualTo("{\"purchaseLimit\": 6, \"bought\": 0, \"held\": 2, \"remaining\": 4}");
 	}
 
 	// Case 7
 	@Test
-	void withoutAnActiveReservationNothingIsHeld() {
+	void havingBoughtNothingRemainsEvenBelowTheLimit() {
 		fixtures.purchaseLimit(show.eventId(), 4);
 		fixtures.order(anaId, show.eventId(), show.zoneId(), 1, "PAID");
 
 		assertThat(purchaseStatus(ana, show.eventId())).hasStatusOk().bodyJson()
-				.isLenientlyEqualTo("{\"purchaseLimit\": 4, \"bought\": 1, \"held\": 0, \"remaining\": 3}");
+				.isLenientlyEqualTo("{\"purchaseLimit\": 4, \"bought\": 1, \"held\": 0, \"remaining\": 0}");
 	}
 
 	// Case 7
@@ -195,7 +194,7 @@ class PurchaseLimitAtReservationTests extends BookingApiTest {
 		fixtures.order(anaId, other.eventId(), other.zoneId(), 3, "PAID");
 		fixtures.order(fixtures.accountId(bob.email()), party.eventId(), party.zoneId(), 3, "PAID");
 		fixtures.order(anaId, party.eventId(), party.zoneId(), 2, "REFUNDED");
-		reserved(bob, party.eventId(), quantityBody(party.zoneId(), 1));
+		reserved(newBuyer(), party.eventId(), quantityBody(party.zoneId(), 1));
 
 		assertThat(purchaseStatus(ana, party.eventId())).hasStatusOk().bodyJson()
 				.isLenientlyEqualTo("{\"purchaseLimit\": 4, \"bought\": 0, \"held\": 0, \"remaining\": 4}");

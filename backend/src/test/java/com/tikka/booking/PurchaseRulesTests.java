@@ -102,6 +102,7 @@ class PurchaseRulesTests extends BookingApiTest {
 	void aLowLimitInOneEventDoesNotLimitAnotherEvent() {
 		SeatedEvent strict = seatedEvent(5);
 		fixtures.purchaseLimit(strict.eventId(), 2);
+		saleIsOver(strict.eventId());
 		SeatedEvent usual = seatedEvent(5);
 
 		assertThat(reserve(ana, usual.eventId(), seatsBody(usual.zoneId(),
@@ -129,37 +130,37 @@ class PurchaseRulesTests extends BookingApiTest {
 		assertThat(heldSeats(show.eventId(), show.zoneId())).containsExactly(show.seat(0));
 	}
 
+
+	// Case 71
 	@Test
-	void aBuyerCanHoldReservationsInTwoDifferentEvents() {
+	void aSecondActiveReservationInAnotherEventIsRejectedAndHoldsNothing() {
 		SeatedEvent first = seatedEvent(3);
-		SeatedEvent second = seatedEvent(3);
+		String reservation = reserved(ana, first.eventId(), seatsBody(first.zoneId(), first.seat(0)));
+		saleIsOver(first.eventId());
+		GeneralEvent second = generalEvent(10);
+		saleIsOpen(second.eventId());
 
-		assertThat(reserve(ana, first.eventId(), seatsBody(first.zoneId(), first.seat(0)))).hasStatus(201);
-		assertThat(reserve(ana, second.eventId(), seatsBody(second.zoneId(), second.seat(0)))).hasStatus(201);
-	}
-
-	@Test
-	void aThirdActiveReservationInAnotherEventIsRejected() {
-		SeatedEvent first = seatedEvent(3);
-		SeatedEvent second = seatedEvent(3);
-		GeneralEvent third = generalEvent(10);
-		reserved(ana, first.eventId(), seatsBody(first.zoneId(), first.seat(0)));
-		reserved(ana, second.eventId(), seatsBody(second.zoneId(), second.seat(0)));
-
-		assertProblem(reserve(ana, third.eventId(), quantityBody(third.zoneId(), 1)),
+		assertProblem(reserve(ana, second.eventId(), quantityBody(second.zoneId(), 1)),
 				409, "TOO_MANY_ACTIVE_RESERVATIONS");
+
+		assertThat(availablePlaces(second.eventId(), second.zoneId())).isEqualTo(10);
+		assertThat(texts(myReservations(ana), "$[*].id")).containsExactly(reservation);
 	}
 
+	// Case 71
 	@Test
-	void aReleasedReservationNoLongerCountsTowardsTheTwoActiveReservations() {
+	void onceTheActiveReservationIsReleasedAnotherEventCanBeReserved() {
 		SeatedEvent first = seatedEvent(3);
-		SeatedEvent second = seatedEvent(3);
-		GeneralEvent third = generalEvent(10);
-		String firstReservation = reserved(ana, first.eventId(), seatsBody(first.zoneId(), first.seat(0)));
-		reserved(ana, second.eventId(), seatsBody(second.zoneId(), second.seat(0)));
-		assertThat(release(ana, firstReservation)).hasStatus(204);
+		String reservation = reserved(ana, first.eventId(), seatsBody(first.zoneId(), first.seat(0)));
+		saleIsOver(first.eventId());
+		GeneralEvent second = generalEvent(10);
+		saleIsOpen(second.eventId());
+		assertProblem(reserve(ana, second.eventId(), quantityBody(second.zoneId(), 1)),
+				409, "TOO_MANY_ACTIVE_RESERVATIONS");
 
-		assertThat(reserve(ana, third.eventId(), quantityBody(third.zoneId(), 1))).hasStatus(201);
+		assertThat(release(ana, reservation)).hasStatus(204);
+
+		assertThat(reserve(ana, second.eventId(), quantityBody(second.zoneId(), 1))).hasStatus(201);
 	}
 
 	@Test
@@ -171,15 +172,16 @@ class PurchaseRulesTests extends BookingApiTest {
 		assertThat(reserve(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(1)))).hasStatus(201);
 	}
 
+	// Case 71
 	@Test
 	void activeReservationsAreCountedPerAccount() {
 		SeatedEvent first = seatedEvent(3);
-		SeatedEvent second = seatedEvent(3);
-		SeatedEvent third = seatedEvent(3);
 		reserved(ana, first.eventId(), seatsBody(first.zoneId(), first.seat(0)));
-		reserved(ana, second.eventId(), seatsBody(second.zoneId(), second.seat(0)));
+		saleIsOver(first.eventId());
+		SeatedEvent second = seatedEvent(3);
+		saleIsOpen(second.eventId());
 
-		assertThat(reserve(newBuyer(), third.eventId(), seatsBody(third.zoneId(), third.seat(0)))).hasStatus(201);
+		assertThat(reserve(newBuyer(), second.eventId(), seatsBody(second.zoneId(), second.seat(0)))).hasStatus(201);
 	}
 
 }

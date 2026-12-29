@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/events/{eventId}/zones/{zoneId}")
 class AvailabilityController {
 
-	record SeatView(long id, String row, int number, double x, double y, boolean accessible, Long companionSeatId,
+	record SeatView(long id, String row, int number, int block, double x, double y, boolean accessible, Long companionSeatId,
 			String status) {
 	}
 
@@ -45,7 +45,7 @@ class AvailabilityController {
 		Set<Long> held = new HashSet<>(state.heldSeats());
 		Set<Long> sold = new HashSet<>(state.soldSeats());
 		return catalog.seatsOfZone(zoneId).stream()
-				.map(seat -> new SeatView(seat.id(), seat.row(), seat.number(), seat.x(), seat.y(), seat.accessible(),
+				.map(seat -> new SeatView(seat.id(), seat.row(), seat.number(), seat.block(), seat.x(), seat.y(), seat.accessible(),
 						seat.companionSeatId(), sold.contains(seat.id()) ? "SOLD" : held.contains(seat.id()) ? "HELD" : "FREE"))
 				.toList();
 	}

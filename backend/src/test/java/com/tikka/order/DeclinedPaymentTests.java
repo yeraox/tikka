@@ -282,8 +282,12 @@ class DeclinedPaymentTests extends OrderApiTest {
 	@Test
 	void theRetryIsPerEventSoADoubleRejectionInOneEventDoesNotAffectAnother() {
 		String first = declinedReservation(ana);
+		// The second rejection gives the seats back, so the account can reserve in another event.
 		awaitStatus(ana, payAccepted(ana, first, DECLINED_CARD), "FAILED");
+		saleIsOver(show.eventId());
+		assertReservationGone(ana, first);
 		SeatedEvent other = seatedEvent(3);
+		saleIsOpen(other.eventId());
 		String reservation = reserved(ana, other.eventId(), seatsBody(other.zoneId(), other.seat(0)));
 
 		MvcTestResult paid = pay(ana, reservation, DECLINED_CARD);

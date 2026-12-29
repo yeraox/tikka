@@ -347,12 +347,17 @@ class MapStreamTests extends RealtimeApiTest {
 
 	@Test
 	void eachEventReceivesOnlyItsOwnChangesWhenBothChange() {
+		saleIsOver(show.eventId());
 		SeatedEvent other = seatedEvent(3);
+		saleIsOver(other.eventId());
+		saleIsOpen(show.eventId());
 		SseClient mine = mapOf(show.eventId());
 		SseClient elsewhere = mapOf(other.eventId());
 
 		reserved(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(1)));
-		reserved(ana, other.eventId(), seatsBody(other.zoneId(), other.seat(2)));
+		saleIsOver(show.eventId());
+		saleIsOpen(other.eventId());
+		reserved(newBuyer(), other.eventId(), seatsBody(other.zoneId(), other.seat(2)));
 
 		expectSeats(mine, show.zoneId(), "HELD", show.seat(1));
 		expectSeats(elsewhere, other.zoneId(), "HELD", other.seat(2));

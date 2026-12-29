@@ -47,7 +47,7 @@ class EventReview {
 			calendar.lockOpenings();
 			EventDetail event = lockedInReview(id);
 			calendar.requireFuture(event.saleOpensAt());
-			calendar.requireApart(id, event.saleOpensAt());
+			calendar.requireApart(id, event.saleOpensAt(), event.saleClosesAt());
 			jdbc.sql("UPDATE event SET status = 'APPROVED', rejection_reason = NULL WHERE id = ?").param(id).update();
 		});
 		return find(id);

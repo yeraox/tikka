@@ -7,6 +7,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import com.tikka.ManagementApiTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -92,6 +94,31 @@ class OrganizerEventCreationTests extends ManagementApiTest {
 		assertThat(post(ana, "/api/organizer/events", validBody(venue).withName("x".repeat(150)).json())).hasStatus(201);
 	}
 
+	// Phase 11, case 87
+	@Test
+	void aCapacityAboveOneHundredThousandIsRejected() {
+		assertRejected(validBody(venue).withZones(new Zone(venue.general(), "20.00", 100_001)), "VALIDATION_ERROR");
+		assertRejected(validBody(venue).withZones(new Zone(venue.general(), "20.00", Integer.MAX_VALUE)), "VALIDATION_ERROR");
+		assertThat(post(ana, "/api/organizer/events",
+				validBody(venue).withZones(new Zone(venue.general(), "20.00", 100_000)).json())).hasStatus(201);
+	}
+
+	// Phase 11, case 94
+	@Test
+	void aNameWithANullCharacterIsRejected() {
+		assertRejected(validBody(venue).withName("Noche\\u0000de jazz"), "VALIDATION_ERROR");
+	}
+
+	// Phase 11, case 94
+	@Test
+	void datesOutOfAnyCalendarAreRejected() {
+		Instant far = Instant.parse("+300000-01-01T20:00:00Z");
+		assertRejected(validBody(venue).withStartsAt(far), "INVALID_DATES");
+		assertRejected(validBody(venue).withStartsAt(far).withSaleOpensAt(far.minus(5, ChronoUnit.HOURS)), "INVALID_DATES");
+		assertRejected(validBody(venue).withStartsAt(Instant.MIN), "INVALID_DATES");
+		assertRejected(validBody(venue).withSaleOpensAt(Instant.parse("-300000-01-01T20:00:00Z")), "INVALID_DATES");
+	}
+
 	@Test
 	void missingDatesAreRejected() {
 		assertRejected(validBody(venue).withStartsAt(null), "VALIDATION_ERROR");
@@ -105,23 +132,27 @@ class OrganizerEventCreationTests extends ManagementApiTest {
 		Instant starts = Instant.parse("2031-05-10T20:00:00Z");
 		var body = validBody(venue).withStartsAt(starts);
 
-		assertRejected(body.withSale(Instant.parse("2031-05-10T12:00:00Z"), Instant.parse("2031-05-10T12:00:00Z")), "INVALID_DATES");
-		assertRejected(body.withSale(Instant.parse("2031-05-10T12:00:00Z"), Instant.parse("2031-05-10T11:00:00Z")), "INVALID_DATES");
-		assertRejected(body.withSale(Instant.parse("2031-05-10T12:00:00Z"), Instant.parse("2031-05-10T19:00:01Z")), "INVALID_DATES");
+		assertRejected(body.withSale(Instant.parse("2031-05-10T17:30:00Z"), Instant.parse("2031-05-10T17:30:00Z")), "INVALID_DATES");
+		assertRejected(body.withSale(Instant.parse("2031-05-10T17:30:00Z"), Instant.parse("2031-05-10T16:30:00Z")), "INVALID_DATES");
+		assertRejected(body.withSale(Instant.parse("2031-05-10T17:30:00Z"), Instant.parse("2031-05-10T19:00:01Z")), "INVALID_DATES");
 		MvcTestResult justInTime = post(ana, "/api/organizer/events",
-				body.withSale(Instant.parse("2031-05-10T12:00:00Z"), Instant.parse("2031-05-10T19:00:00Z")).json());
+				body.withSale(Instant.parse("2031-05-10T17:30:00Z"), Instant.parse("2031-05-10T19:00:00Z")).json());
 		assertThat(justInTime).hasStatus(201);
 		assertThat(text(justInTime, "$.saleClosesAt")).isEqualTo("2031-05-10T19:00:00Z");
 	}
 
-	// Phase 11, case 36
+	// Case 66
 	@Test
-	void theSaleLastsTwelveHoursAtMost() {
+	void theSaleLastsTwoHoursAtMost() {
 		var body = validBody(venue).withStartsAt(Instant.parse("2031-05-10T20:00:00Z"));
+		Instant opens = Instant.parse("2031-05-01T08:00:00Z");
 
-		assertRejected(body.withSale(Instant.parse("2031-05-01T08:00:00Z"), Instant.parse("2031-05-01T20:00:01Z")), "SALE_TOO_LONG");
-		assertThat(post(ana, "/api/organizer/events",
-				body.withSale(Instant.parse("2031-05-01T08:00:00Z"), Instant.parse("2031-05-01T20:00:00Z")).json())).hasStatus(201);
+		assertRejected(body.withSale(opens, Instant.parse("2031-05-01T10:01:00Z")), "SALE_TOO_LONG");
+		assertRejected(body.withSale(opens, Instant.parse("2031-05-01T10:00:01Z")), "SALE_TOO_LONG");
+		MvcTestResult twoHours = post(ana, "/api/organizer/events",
+				body.withSale(opens, Instant.parse("2031-05-01T10:00:00Z")).json());
+		assertThat(twoHours).hasStatus(201);
+		assertThat(text(twoHours, "$.saleClosesAt")).isEqualTo("2031-05-01T10:00:00Z");
 	}
 
 	@Test
@@ -243,6 +274,18 @@ class OrganizerEventCreationTests extends ManagementApiTest {
 		assertThat(longOf(detail, "$.id")).isEqualTo(id);
 		assertThat(text(detail, "$.venueName")).startsWith("Venue ");
 		assertThat(this.<Object>list(detail, "$.zones")).hasSize(2);
+	}
+
+	// Phase 11, case 99: names that are seen as nothing, that break the line or that turn the text around them
+	@ParameterizedTest
+	@ValueSource(strings = { "\\u00a0", "\\u200b\\u200b", "\\u2800\\u3164", "Noche\\nde jazz", "\\u202eabc", "Jazz\\u2066" })
+	void aNameThatCannotBeReadIsRejected(String name) {
+		assertRejected(validBody(venue).withName(name), "VALIDATION_ERROR");
+	}
+
+	@Test
+	void aNameWithAccentsAndEmojiIsAccepted() {
+		assertThat(post(ana, "/api/organizer/events", validBody(venue).withName("Ópera 日本 👩\u200d🎤 ¡ya!").json())).hasStatus(201);
 	}
 
 }

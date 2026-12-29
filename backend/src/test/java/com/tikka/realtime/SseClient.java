@@ -91,12 +91,20 @@ public final class SseClient implements AutoCloseable {
 	 * session. Returns as soon as the response headers arrive, whatever the status.
 	 */
 	public static SseClient open(int port, String path, String sessionCookie) {
+		return open(port, path, sessionCookie, null);
+	}
+
+	/** Same, arriving through the proxy (Nginx) from a browser at {@code address}. */
+	public static SseClient open(int port, String path, String sessionCookie, String address) {
 		HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
 				.connectTimeout(Duration.ofSeconds(5)).build();
 		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
 				.header("Accept", "text/event-stream").timeout(Duration.ofSeconds(10)).GET();
 		if (sessionCookie != null) {
 			request.header("Cookie", "SESSION=" + sessionCookie);
+		}
+		if (address != null) {
+			request.header("X-Forwarded-For", address);
 		}
 		try {
 			HttpResponse<InputStream> response = http.sendAsync(request.build(),

@@ -23,6 +23,9 @@ class DemoData {
 
 	private final PasswordEncoder passwordEncoder;
 
+	/** One clock for all the hours, on the minute: read once per event, the gaps between sales fell short by milliseconds. */
+	private Instant now;
+
 	DemoData(JdbcTemplate jdbc, PasswordEncoder passwordEncoder) {
 		this.jdbc = jdbc;
 		this.passwordEncoder = passwordEncoder;
@@ -34,6 +37,7 @@ class DemoData {
 	}
 
 	void load() {
+		now = Instant.now().truncatedTo(ChronoUnit.MINUTES);
 		long organizer = account("organizer@tikka.test", "ORGANIZER");
 		account("buyer@tikka.test", "BUYER");
 		account("admin@tikka.test", "ADMIN");
@@ -70,13 +74,13 @@ class DemoData {
 		long[] roundLower = sections(round, "Grada Baja", 1, 12, 5, 10);
 		long[] roundUpper = sections(round, "Grada Alta", 13, 18, 8, 10);
 
-		long play = event(theatre, organizer, "El jardín de las luces", "THEATRE", 12, onSale(0));
+		long play = event(theatre, organizer, "El jardín de las luces", "THEATRE", 12, onSale(1));
 		prices(play, frontStalls, "58.00");
 		prices(play, rearStalls, "58.00");
 		prices(play, circle, "42.00");
 		prices(play, gallery, "28.00");
 
-		long dance = event(theatre, organizer, "Gala de danza contemporánea", "DANCE", 30, onSale(1));
+		long dance = event(theatre, organizer, "Gala de danza contemporánea", "DANCE", 30, onSale(2));
 		prices(dance, frontStalls, "40.00");
 		prices(dance, rearStalls, "40.00");
 		prices(dance, circle, "28.00");
@@ -86,7 +90,7 @@ class DemoData {
 		prices(recital, rearStalls, "25.00");
 		prices(recital, circle, "18.00");
 
-		long concert = event(arena, organizer, "Noches de verano", "MUSIC", 25, onSale(2));
+		long concert = event(arena, organizer, "Noches de verano", "MUSIC", 25, onSale(0));
 		prices(concert, arenaLower, "55.00");
 		prices(concert, arenaUpper, "38.00");
 		eventZone(concert, arenaFloor, "45.00", 3000);
@@ -122,33 +126,48 @@ class DemoData {
 		eventZone(comedy, clubFloor, "12.00", 200);
 	}
 
-	/** Titles of the events the demo keeps on sale, in the order of {@link #onSale}. */
-	private static final List<String> ON_SALE = List.of("El jardín de las luces", "Gala de danza contemporánea",
-			"Noches de verano", "Derbi de la ciudad", "Noche de jazz", "Festival del Valle", "Noche de circo");
+	/** The events whose sales follow one another, in the order of {@link #onSale}. */
+	private static final List<String> ON_SALE = List.of("Noches de verano", "El jardín de las luces",
+			"Gala de danza contemporánea", "Derbi de la ciudad", "Noche de jazz", "Festival del Valle", "Noche de circo");
 
-	/** Sales last hours and the demo is started on any day: the ones that have closed are opened again. */
+	/** Sales last two hours and the demo is started on any day: the ones that have closed are given the next free hours. */
 	private void reopenSales() {
-		for (int i = 0; i < ON_SALE.size(); i++) {
-			Instant opening = onSale(i);
-			jdbc.update("""
+		Instant opening = onSale(0);
+		for (String name : ON_SALE) {
+			opening = nextFree(opening);
+			int reopened = jdbc.update("""
 					UPDATE event SET sale_opens_at = ?, sale_closes_at = ?
-					WHERE name = ? AND status = 'APPROVED' AND sale_closes_at <= now() AND starts_at > now() + interval '13 hours'
+					WHERE name = ? AND status = 'APPROVED' AND sale_closes_at <= now() AND starts_at >= ?
 					  AND organizer_id = (SELECT id FROM account WHERE email = 'organizer@tikka.test')""",
-					Timestamp.from(opening), Timestamp.from(closing(opening)), ON_SALE.get(i));
+					Timestamp.from(opening), Timestamp.from(closing(opening)), name,
+					Timestamp.from(closing(opening).plus(1, ChronoUnit.HOURS)));
+			if (reopened > 0) {
+				opening = closing(opening).plus(30, ChronoUnit.MINUTES);
+			}
 		}
 	}
 
-	/** Openings one hour apart, the last one just now: sales that are open and have hours left. */
-	private static Instant onSale(int position) {
-		return Instant.now().minus(position, ChronoUnit.HOURS).minus(1, ChronoUnit.MINUTES);
+	/** From that moment on, the first opening that leaves half an hour to every other sale. */
+	private Instant nextFree(Instant opening) {
+		List<Timestamp> closings = jdbc.queryForList("""
+				SELECT sale_closes_at FROM event
+				WHERE status = 'APPROVED' AND sale_closes_at > now() AND sale_opens_at < ? AND sale_closes_at > ?
+				ORDER BY sale_closes_at DESC LIMIT 1""", Timestamp.class,
+				Timestamp.from(closing(opening).plus(30, ChronoUnit.MINUTES)), Timestamp.from(opening.minus(30, ChronoUnit.MINUTES)));
+		return closings.isEmpty() ? opening : nextFree(closings.getFirst().toInstant().plus(30, ChronoUnit.MINUTES));
 	}
 
-	private static Instant inDays(int days) {
-		return Instant.now().plus(days, ChronoUnit.DAYS);
+	/** One sale at a time: the first opened just now, and each of the others half an hour after the previous one. */
+	private Instant onSale(int position) {
+		return now.minus(1, ChronoUnit.MINUTES).plus(position * 150L, ChronoUnit.MINUTES);
+	}
+
+	private Instant inDays(int days) {
+		return now.plus(days, ChronoUnit.DAYS);
 	}
 
 	private static Instant closing(Instant opening) {
-		return opening.plus(12, ChronoUnit.HOURS);
+		return opening.plus(2, ChronoUnit.HOURS);
 	}
 
 	private long account(String email, String role) {
@@ -192,19 +211,23 @@ class DemoData {
 		}
 	}
 
-	/** Rows A, B, C... of {@code perRow} seats. In row A, seats 1 and 5 are accessible, each with the next seat as companion. */
+	/**
+	 * Rows A, B, C... of {@code perRow} seats with an aisle in the middle. In row A the first seat and the one after
+	 * the aisle are accessible, each with the next seat as companion.
+	 */
 	private void seats(long zone, int rows, int perRow) {
+		int beforeAisle = (perRow + 1) / 2;
 		for (int row = 0; row < rows; row++) {
 			String label = String.valueOf((char) ('A' + row));
 			for (int number = 1; number <= perRow; number++) {
-				jdbc.update("INSERT INTO seat (zone_id, row_label, number, x, y) VALUES (?, ?, ?, ?, ?)", zone, label,
-						number, number * 12.0, 10.0 + row * 14.0);
+				jdbc.update("INSERT INTO seat (zone_id, row_label, number, block, x, y) VALUES (?, ?, ?, ?, ?, ?)", zone, label,
+						number, number <= beforeAisle ? 1 : 2, number * 12.0, 10.0 + row * 14.0);
 			}
 		}
 		jdbc.update("""
 				UPDATE seat s SET accessible = TRUE, companion_seat_id = (
 				    SELECT c.id FROM seat c WHERE c.zone_id = s.zone_id AND c.row_label = s.row_label AND c.number = s.number + 1)
-				WHERE s.zone_id = ? AND s.row_label = 'A' AND s.number IN (1, 5)""", zone);
+				WHERE s.zone_id = ? AND s.row_label = 'A' AND s.number IN (1, ?)""", zone, beforeAisle + 1);
 	}
 
 	private long event(long venue, long organizer, String name, String category, int startsInDays, Instant saleOpensAt) {

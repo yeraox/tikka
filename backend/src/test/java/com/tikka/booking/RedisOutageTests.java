@@ -159,6 +159,27 @@ class RedisOutageTests extends BookingApiTest {
 		assertThat(reserve(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(0)))).hasStatus(201);
 	}
 
+	// Phase 11, case 88
+	@Test
+	void theCatalogAlsoRespondsToWhoIsSignedIn() {
+		pauseRedis();
+
+		assertThat(mvc.get().uri("/api/events").cookie(ana.session())).hasStatusOk();
+		assertThat(mvc.get().uri("/api/events/{id}", show.eventId()).cookie(ana.session())).hasStatusOk();
+	}
+
+	// Phase 11, case 88
+	@Test
+	void whatNeedsTheSessionIsServiceUnavailable() {
+		MockMvcRequestBuilder checkout = as(ana, mvc.post().uri("/api/events/{id}/checkout", show.eventId()));
+
+		pauseRedis();
+
+		assertProblem(mvc.perform(mvc.get().uri("/api/tickets").cookie(ana.session())), 503, "RESERVATIONS_UNAVAILABLE");
+		assertProblem(mvc.perform(mvc.get().uri("/api/auth/me").cookie(ana.session())), 503, "RESERVATIONS_UNAVAILABLE");
+		assertProblem(mvc.perform(checkout), 503, "RESERVATIONS_UNAVAILABLE");
+	}
+
 	@Test
 	void theCatalogKeepsRespondingWhileRedisDoesNotRespond() {
 		pauseRedis();

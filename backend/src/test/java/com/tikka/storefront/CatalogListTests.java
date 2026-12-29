@@ -19,10 +19,6 @@ class CatalogListTests extends IntegrationTest {
 		fixtures.venueType(stadium, "STADIUM");
 		long stand = fixtures.zone(stadium, "Tribuna", "GENERAL");
 		long end = fixtures.zone(stadium, "Fondo", "GENERAL");
-		long onSale = fixtures.approvedEvent(stadium, "Derbi", 10);
-		fixtures.eventZone(onSale, stand, "80.00", 100);
-		fixtures.eventZone(onSale, end, "40.00", 100);
-
 		long notYet = fixtures.event(stadium, "Final", "APPROVED", Instant.now().plus(20, ChronoUnit.DAYS),
 				Instant.now().plus(2, ChronoUnit.DAYS));
 		fixtures.eventZone(notYet, stand, "90.00", 100);
@@ -32,6 +28,10 @@ class CatalogListTests extends IntegrationTest {
 		long stalls = fixtures.zone(theatre, "Platea", "SEATED");
 		long soldOut = fixtures.approvedEvent(theatre, "Sin butacas", 30);
 		fixtures.eventZone(soldOut, stalls, "30.00", null);
+
+		long onSale = fixtures.approvedEvent(stadium, "Derbi", 10);
+		fixtures.eventZone(onSale, stand, "80.00", 100);
+		fixtures.eventZone(onSale, end, "40.00", 100);
 
 		MvcTestResult list = mvc.get().uri("/api/events").exchange();
 
@@ -45,7 +45,10 @@ class CatalogListTests extends IntegrationTest {
 		assertThat(list).bodyJson().extractingPath("$[1].saleState").asString().isEqualTo("NOT_YET");
 		assertThat(list).bodyJson().extractingPath("$[2].name").asString().isEqualTo("Sin butacas");
 		assertThat(list).bodyJson().extractingPath("$[2].venue.type").asString().isEqualTo("THEATRE");
-		assertThat(list).bodyJson().extractingPath("$[2].saleState").asString().isEqualTo("SOLD_OUT");
+
+		fixtures.onSale(soldOut);
+
+		assertThat(mvc.get().uri("/api/events")).bodyJson().extractingPath("$[2].saleState").asString().isEqualTo("SOLD_OUT");
 	}
 
 }

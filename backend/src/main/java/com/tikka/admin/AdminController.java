@@ -6,12 +6,16 @@ import java.util.List;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import com.tikka.ReadableText;
 import com.tikka.ApiException;
 import com.tikka.account.AccountRoles;
 import com.tikka.account.AccountRoles.Granted;
+import com.tikka.booking.ReservationHolds;
 import com.tikka.catalog.CatalogLookup.EventDetail;
+import com.tikka.order.AccountPurchases;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,7 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/admin")
 class AdminController {
 
-	record RejectRequest(@NotBlank @Size(max = 500) String reason) {
+	record RejectRequest(@NotBlank @Size(max = 500) @Pattern(regexp = ReadableText.LINES) String reason) {
 	}
 
 	record GrantRequest(@NotBlank @Email String email) {
@@ -47,9 +51,15 @@ class AdminController {
 
 	private final AccountRoles roles;
 
-	AdminController(EventReview review, AccountRoles roles) {
+	private final AccountPurchases purchases;
+
+	private final ReservationHolds holds;
+
+	AdminController(EventReview review, AccountRoles roles, AccountPurchases purchases, ReservationHolds holds) {
 		this.review = review;
 		this.roles = roles;
+		this.purchases = purchases;
+		this.holds = holds;
 	}
 
 	@GetMapping("/events")
@@ -78,7 +88,7 @@ class AdminController {
 
 	@PostMapping("/organizers")
 	Granted grant(@Valid @RequestBody GrantRequest request) {
-		return roles.grantOrganizer(request.email());
+		return roles.grantOrganizer(request.email(), account -> purchases.any(account) || holds.hasLive(account));
 	}
 
 	private static Detail detail(EventDetail e) {

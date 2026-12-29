@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import javax.crypto.Mac;
@@ -47,6 +48,14 @@ class OrderService {
 			LEFT JOIN seat s ON s.id = t.seat_id
 			""";
 
+	private static final String ALREADY_PURCHASED = "ALREADY_PURCHASED_IN_EVENT";
+
+	/** Index of V10: one PENDING or PAID order per account and event. */
+	private static final String ONE_PURCHASE_INDEX = "orders_one_purchase_per_event_idx";
+
+	/** Reasons not to pay that no retry can change: the reservation is given back. */
+	private static final Set<String> UNPAYABLE = Set.of("SEATS_UNAVAILABLE", ALREADY_PURCHASED);
+
 	private final JdbcClient jdbc;
 
 	private final TransactionTemplate tx;
@@ -83,12 +92,13 @@ class OrderService {
 			amount = tx.execute(status -> createPending(orderId, account, held, cardNumber));
 		}
 		catch (ApiException e) {
-			giveUp(held.id(), "SEATS_UNAVAILABLE".equals(codeOf(e)));
+			giveUp(held.id(), UNPAYABLE.contains(codeOf(e)));
 			throw e;
 		}
 		catch (DataIntegrityViolationException e) {
 			giveUp(held.id(), true);
-			throw new ApiException(HttpStatus.CONFLICT, "SEATS_UNAVAILABLE");
+			boolean purchased = String.valueOf(e.getMostSpecificCause().getMessage()).contains(ONE_PURCHASE_INDEX);
+			throw new ApiException(HttpStatus.CONFLICT, purchased ? ALREADY_PURCHASED : "SEATS_UNAVAILABLE");
 		}
 		catch (RuntimeException e) {
 			giveUp(held.id(), false);
@@ -103,8 +113,7 @@ class OrderService {
 		SaleInfo event = catalog.approvedEvent(held.eventId())
 				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "EVENT_NOT_FOUND"));
 		String fingerprint = fingerprint(cardNumber);
-		// No lock per account: an account has one reservation per event and its payment is serialized by
-		// Redis (PAYING), so two payments of the same account and event cannot overlap. A card can be
+		// No lock per account: a unique index allows one active order per account and event. A card can be
 		// used by many accounts at once, so it does need one.
 		lock("card:" + fingerprint + ":" + held.eventId());
 
@@ -112,7 +121,10 @@ class OrderService {
 				SELECT COALESCE(SUM(quantity), 0) FROM orders
 				WHERE account_id = ? AND event_id = ? AND status IN ('PENDING', 'PAID')""")
 				.param(account).param(held.eventId()).query(Integer.class).single();
-		if (bought + held.quantity() > event.purchaseLimit()) {
+		if (bought > 0) {
+			throw new ApiException(HttpStatus.CONFLICT, ALREADY_PURCHASED);
+		}
+		if (held.quantity() > event.purchaseLimit()) {
 			throw new ApiException(HttpStatus.CONFLICT, "PURCHASE_LIMIT_EXCEEDED");
 		}
 		int onCard = jdbc.sql("""
@@ -362,9 +374,9 @@ class OrderService {
 		}
 	}
 
-	private static Object codeOf(ApiException e) {
+	private static String codeOf(ApiException e) {
 		var properties = e.getBody().getProperties();
-		return properties == null ? null : properties.get("code");
+		return properties == null ? "" : String.valueOf(properties.get("code"));
 	}
 
 	private static void guarded(String what, Runnable action) {

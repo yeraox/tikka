@@ -24,7 +24,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class InvariantsCheckTests extends IntegrationTest {
 
 	/** The statements of the script, in order. Statement 6 and 7 are the per-account and per-card limits. */
-	private static final int EXPECTED_QUERIES = 7;
+	private static final int EXPECTED_QUERIES = 8;
 
 	@Autowired
 	private TransactionTemplate tx;
@@ -110,6 +110,15 @@ class InvariantsCheckTests extends IntegrationTest {
 		}
 	}
 
+	/** Removes the "one purchase per account and event" rule (phase 11, case 63), whatever its name. */
+	private static void allowSeveralPurchasesPerAccount(org.springframework.jdbc.core.JdbcTemplate db) {
+		db.queryForList("""
+				SELECT indexname FROM pg_indexes
+				WHERE schemaname = 'public' AND tablename = 'orders' AND indexdef LIKE 'CREATE UNIQUE INDEX%'
+				  AND indexdef LIKE '%account_id%' AND indexdef LIKE '%event_id%'""", String.class)
+				.forEach(index -> db.execute("DROP INDEX " + index));
+	}
+
 	private void paidTicket(UUID order, Long seat) {
 		jdbc.update("INSERT INTO ticket (code, order_id, seat_id) VALUES (?, ?, ?)", UUID.randomUUID().toString().substring(0, 18), order, seat);
 	}
@@ -149,8 +158,8 @@ class InvariantsCheckTests extends IntegrationTest {
 			UUID gone = fixtures.order(bob, event, seated, 1, status);
 			fixtures.orderSeat(gone, event, seats[0], false);
 		}
-		paidGeneral(ana, 2);
-		fixtures.order(bob, event, general, 3, "PENDING");
+		paidGeneral(account("carol@mail.com"), 2);
+		fixtures.order(account("dan@mail.com"), event, general, 3, "PENDING");
 		fixtures.order(bob, event, general, 4, "FAILED");
 
 		assertThat(rowsPerQuery()).containsOnly(0);
@@ -261,12 +270,23 @@ class InvariantsCheckTests extends IntegrationTest {
 	@Test
 	void anAccountAboveTheLimitOfTheEventIsFound() {
 		List<Integer> rows = findingsAfter(db -> {
-			paidGeneral(ana, 2);
-			fixtures.order(ana, event, general, 3, "PENDING");
+			paidGeneral(ana, 5); // the limit of the event is 4 by default, the capacity of the zone 5
 		});
 
-		// the limit of the event is 4 by default; this also overfills the zone (capacity 5 is not exceeded)
-		assertOnlyQuery(rows, 6);
+		// each order has a card of its own, so the card is above the limit too
+		assertThat(rows).containsExactly(0, 0, 0, 0, 0, 1, 1, 0);
+	}
+
+	// Phase 11, case 63
+	@Test
+	void anAccountWithTwoPurchasesInTheSameEventIsFound() {
+		List<Integer> rows = findingsAfter(db -> {
+			allowSeveralPurchasesPerAccount(db);
+			paidGeneral(ana, 2);
+			fixtures.order(ana, event, general, 1, "PENDING");
+		});
+
+		assertOnlyQuery(rows, 8);
 	}
 
 	@Test
@@ -282,8 +302,7 @@ class InvariantsCheckTests extends IntegrationTest {
 
 	@Test
 	void anAccountExactlyAtTheLimitIsNotFound() {
-		paidGeneral(ana, 2);
-		fixtures.order(ana, event, general, 2, "PENDING");
+		paidGeneral(ana, 4);
 		fixtures.order(ana, event, general, 3, "FAILED");
 
 		assertThat(rowsPerQuery()).containsOnly(0);

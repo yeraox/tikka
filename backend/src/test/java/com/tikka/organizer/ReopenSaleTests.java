@@ -2,13 +2,14 @@ package com.tikka.organizer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
@@ -50,12 +51,7 @@ class ReopenSaleTests extends PaymentApiTest {
 
 	/** The current window finished a moment ago. */
 	private void close(long eventId) {
-		fixtures.saleWindow(eventId, Instant.now().minus(3, ChronoUnit.HOURS), Instant.now().minusSeconds(2));
-	}
-
-	/** Time passes until the current window is open. */
-	private void windowStarts(long eventId) {
-		fixtures.saleWindow(eventId, Instant.now().minus(1, ChronoUnit.MINUTES), Instant.now().plus(2, ChronoUnit.HOURS));
+		fixtures.saleWindow(eventId, Instant.now().minus(2, ChronoUnit.HOURS), Instant.now().minusSeconds(2));
 	}
 
 	private void startsAt(long eventId, Instant instant) {
@@ -104,14 +100,14 @@ class ReopenSaleTests extends PaymentApiTest {
 	void aFinishedSaleWithPlacesLeftOpensAgainWithTheNewWindow() {
 		close(party.eventId());
 
-		MvcTestResult result = reopen(party.eventId(), opens, opens.plus(3, ChronoUnit.HOURS));
+		MvcTestResult result = reopen(party.eventId(), opens, opens.plus(90, ChronoUnit.MINUTES));
 
 		assertThat(result).hasStatusOk();
 		assertThat(longs(result, "$.zones[*].zoneId")).containsExactly(party.zoneId());
 		assertThat(number(result, "$.id")).isEqualTo((int) party.eventId());
 		assertThat(text(result, "$.status")).isEqualTo("APPROVED");
 		assertThat(Instant.parse(text(result, "$.saleOpensAt"))).isEqualTo(opens);
-		assertThat(Instant.parse(text(result, "$.saleClosesAt"))).isEqualTo(opens.plus(3, ChronoUnit.HOURS));
+		assertThat(Instant.parse(text(result, "$.saleClosesAt"))).isEqualTo(opens.plus(90, ChronoUnit.MINUTES));
 		assertThat(organizerView(party.eventId())).isEqualTo(body(result));
 	}
 
@@ -213,6 +209,7 @@ class ReopenSaleTests extends PaymentApiTest {
 	// ---------------------------------------------------------------- something left to sell
 
 	private GeneralEvent smallEvent(int capacity) {
+		saleIsOver(party.eventId());
 		GeneralEvent small = generalEvent(capacity);
 		mine(small.eventId());
 		return small;
@@ -277,6 +274,7 @@ class ReopenSaleTests extends PaymentApiTest {
 
 	/** Two seats and one general place ({@code floor} receives its zone). Only the general zone has a capacity of its own. */
 	private SeatedEvent eventWithSeatsAndOneGeneralPlace(long[] floor) {
+		saleIsOver(party.eventId());
 		long venue = fixtures.venue("Mixed venue");
 		long stalls = fixtures.zone(venue, "Stalls", "SEATED");
 		floor[0] = fixtures.zone(venue, "Floor", "GENERAL");
@@ -296,7 +294,7 @@ class ReopenSaleTests extends PaymentApiTest {
 		close(mixed.eventId());
 		assertThat(reopen(mixed.eventId())).as("one general place left").hasStatusOk();
 
-		windowStarts(mixed.eventId());
+		saleIsOpen(mixed.eventId());
 		buyPlaces(newBuyer(), mixed.eventId(), floor[0], 1);
 		close(mixed.eventId());
 
@@ -307,7 +305,7 @@ class ReopenSaleTests extends PaymentApiTest {
 	void aSingleSeatLeftIsEnough() {
 		long[] floor = new long[1];
 		SeatedEvent mixed = eventWithSeatsAndOneGeneralPlace(floor);
-		buyPlaces(ana, mixed.eventId(), floor[0], 1);
+		buyPlaces(newBuyer(), mixed.eventId(), floor[0], 1);
 		buySeats(ana, mixed, 0);
 		close(mixed.eventId());
 
@@ -329,7 +327,7 @@ class ReopenSaleTests extends PaymentApiTest {
 	void theOpeningMustBeInTheFuture() {
 		close(party.eventId());
 
-		assertRefused(party.eventId(), dates(now().minus(1, ChronoUnit.MINUTES), now().plus(2, ChronoUnit.HOURS)),
+		assertRefused(party.eventId(), dates(now().minus(1, ChronoUnit.MINUTES), now().plus(1, ChronoUnit.HOURS)),
 				409, "SALE_DATE_IN_PAST");
 	}
 
@@ -344,61 +342,90 @@ class ReopenSaleTests extends PaymentApiTest {
 	@Test
 	void theClosingMustBeAtLeastOneHourBeforeTheEventStarts() {
 		close(party.eventId());
-		startsAt(party.eventId(), opens.plus(5, ChronoUnit.HOURS));
+		startsAt(party.eventId(), opens.plus(2, ChronoUnit.HOURS));
 
-		assertRefused(party.eventId(), dates(opens, opens.plus(4, ChronoUnit.HOURS).plusSeconds(1)),
+		assertRefused(party.eventId(), dates(opens, opens.plus(1, ChronoUnit.HOURS).plusSeconds(1)),
 				400, "INVALID_DATES");
-		assertThat(reopen(party.eventId(), opens, opens.plus(4, ChronoUnit.HOURS))).hasStatusOk();
+		assertThat(reopen(party.eventId(), opens, opens.plus(1, ChronoUnit.HOURS))).hasStatusOk();
 	}
 
+	// Case 66
 	@Test
-	void theWindowLastsTwelveHoursAtMost() {
+	void theWindowLastsTwoHoursAtMost() {
 		close(party.eventId());
 
-		assertRefused(party.eventId(), dates(opens, opens.plus(12, ChronoUnit.HOURS).plusSeconds(1)),
-				400, "SALE_TOO_LONG");
-		assertThat(reopen(party.eventId(), opens, opens.plus(12, ChronoUnit.HOURS))).hasStatusOk();
+		assertRefused(party.eventId(), dates(opens, minutesAfter(opens, 121)), 400, "SALE_TOO_LONG");
+		assertRefused(party.eventId(), dates(opens, minutesAfter(opens, 120).plusSeconds(1)), 400, "SALE_TOO_LONG");
+		assertThat(reopen(party.eventId(), opens, minutesAfter(opens, 120))).hasStatusOk();
 	}
 
-	// ---------------------------------------------------------------- away from other openings
+	// ---------------------------------------------------------------- away from other sales
 
-	private void anotherEventOpeningAt(String status, Instant opening) {
-		fixtures.event(party.venueId(), "Other", status, opening.plus(20, ChronoUnit.DAYS), opening,
-				opening.plus(2, ChronoUnit.HOURS));
+	private static Instant minutesAfter(Instant moment, long minutes) {
+		return moment.plus(minutes, ChronoUnit.MINUTES);
 	}
 
-	@Test
-	void theOpeningMustBeOneHourAwayFromTheOneOfAnotherApprovedEvent() {
+	private long anotherSale(String status, Instant opensAt, Instant closesAt) {
+		return fixtures.event(party.venueId(), "Other", status, opensAt.plus(20, ChronoUnit.DAYS), opensAt, closesAt);
+	}
+
+	private void assertTooCloseTo(long conflicting, Instant opensAt, Instant closesAt) {
+		assertRefused(party.eventId(), dates(opensAt, closesAt), 409, "SALE_OPENING_TOO_CLOSE");
+
+		assertThat(number(reopen(party.eventId(), opensAt, closesAt), "$.conflictingEventId")).isEqualTo((int) conflicting);
+	}
+
+	// Case 68
+	/** The other sale takes the minutes 0 to 90 and the reopened one, those of the row. */
+	@ParameterizedTest(name = "{2}")
+	@CsvSource({ "119, 239, 29 minutes after the other", "-149, -29, 29 minutes before the other",
+			"0, 90, the same hours", "80, 200, it opens before the other closes", "-110, 10, it closes after the other opens",
+			"30, 60, inside the other", "-10, 100, around the other", "90, 210, right after the other",
+			"-120, 0, right before the other" })
+	void aReopenedSaleCannotOverlapAnotherApprovedOneNorBeLessThanThirtyMinutesFromIt(long from, long to,
+			String description) {
 		close(party.eventId());
-		anotherEventOpeningAt("APPROVED", opens);
-		Duration almostAnHour = Duration.ofMinutes(60).minusSeconds(1);
+		anotherSale("APPROVED", minutesAfter(opens, 3 * 24 * 60), minutesAfter(opens, 3 * 24 * 60 + 90));
+		long other = anotherSale("APPROVED", opens, minutesAfter(opens, 90));
 
-		for (Instant tooClose : List.of(opens, opens.plus(almostAnHour), opens.minus(almostAnHour))) {
-			assertRefused(party.eventId(), dates(tooClose, tooClose.plus(2, ChronoUnit.HOURS)),
-					409, "SALE_OPENING_TOO_CLOSE");
-		}
+		assertTooCloseTo(other, minutesAfter(opens, from), minutesAfter(opens, to));
 	}
 
+	// Case 68
 	@Test
-	void exactlyOneHourAwayIsFine() {
-		anotherEventOpeningAt("APPROVED", opens);
+	void anotherApprovedSaleThatIsAlreadyOverCountsTheSameWay() {
+		saleIsOver(party.eventId());
+		Instant next = minutesAfter(now(), 15);
+		long other = anotherSale("APPROVED", minutesAfter(next, -29 - 60), minutesAfter(next, -29));
 
-		for (Instant opening : List.of(opens.plus(1, ChronoUnit.HOURS), opens.minus(1, ChronoUnit.HOURS))) {
+		assertTooCloseTo(other, next, minutesAfter(next, 60));
+
+		fixtures.saleWindow(other, minutesAfter(next, -30 - 60), minutesAfter(next, -30));
+		assertThat(reopen(party.eventId(), next, minutesAfter(next, 60))).hasStatusOk();
+	}
+
+	// Case 68
+	@Test
+	void withExactlyThirtyMinutesBetweenSalesItReopensBeforeAndAfter() {
+		close(party.eventId());
+		anotherSale("APPROVED", opens, minutesAfter(opens, 20));
+
+		for (Instant opening : List.of(minutesAfter(opens, 20 + 30), minutesAfter(opens, -30 - 120))) {
 			close(party.eventId());
-			assertThat(reopen(party.eventId(), opening, opening.plus(2, ChronoUnit.HOURS))).hasStatusOk();
+			assertThat(reopen(party.eventId(), opening, minutesAfter(opening, 120))).hasStatusOk();
 		}
 	}
 
 	@Test
-	void theOpeningOfAnEventThatIsNotApprovedDoesNotCount() {
+	void theSaleOfAnEventThatIsNotApprovedDoesNotCount() {
 		close(party.eventId());
-		anotherEventOpeningAt("IN_REVIEW", opens);
+		anotherSale("IN_REVIEW", opens, opens.plus(2, ChronoUnit.HOURS));
 
 		assertThat(reopen(party.eventId())).hasStatusOk();
 	}
 
 	@Test
-	void itsOwnPreviousOpeningDoesNotCount() {
+	void itsOwnPreviousSaleDoesNotCount() {
 		fixtures.saleWindow(party.eventId(), now().minus(20, ChronoUnit.MINUTES), now().minus(5, ChronoUnit.MINUTES));
 		Instant soon = now().plus(10, ChronoUnit.MINUTES);
 
@@ -409,12 +436,13 @@ class ReopenSaleTests extends PaymentApiTest {
 
 	@Test
 	void seatsSoldInTheFirstWindowStaySold() {
+		saleIsOver(party.eventId());
 		SeatedEvent show = seatedEvent(3);
 		mine(show.eventId());
 		buySeats(ana, show, 0);
 		close(show.eventId());
 		assertThat(reopen(show.eventId())).hasStatusOk();
-		windowStarts(show.eventId());
+		saleIsOpen(show.eventId());
 		Buyer bob = newBuyer();
 
 		assertProblem(reserve(bob, show.eventId(), seatsBody(show.zoneId(), show.seat(0))), 409, "SEATS_UNAVAILABLE");
@@ -429,21 +457,24 @@ class ReopenSaleTests extends PaymentApiTest {
 		buyPlaces(ana, party.eventId(), party.zoneId(), 3);
 		close(party.eventId());
 		assertThat(reopen(party.eventId())).hasStatusOk();
-		windowStarts(party.eventId());
+		saleIsOpen(party.eventId());
 
 		assertThat(availablePlaces(party.eventId(), party.zoneId())).isEqualTo(7);
 	}
 
+	// Case 61
 	@Test
-	void thePurchaseLimitCountsWhatWasBoughtInEarlierWindows() {
+	void whoeverBoughtInAnEarlierWindowCannotBuyAgain() {
 		fixtures.purchaseLimit(party.eventId(), 4);
 		buyPlaces(ana, party.eventId(), party.zoneId(), 3);
 		close(party.eventId());
 		assertThat(reopen(party.eventId())).hasStatusOk();
-		windowStarts(party.eventId());
+		saleIsOpen(party.eventId());
 
-		assertProblem(reserve(ana, party.eventId(), quantityBody(party.zoneId(), 2)), 409, "PURCHASE_LIMIT_EXCEEDED");
-		assertThat(reserve(ana, party.eventId(), quantityBody(party.zoneId(), 1))).hasStatus(201);
+		assertProblem(checkout(ana, party.eventId()), 409, "ALREADY_PURCHASED_IN_EVENT");
+		assertProblem(reserve(ana, party.eventId(), quantityBody(party.zoneId(), 1)), 409, "ALREADY_PURCHASED_IN_EVENT");
+		assertThat(availablePlaces(party.eventId(), party.zoneId())).isEqualTo(7);
+		assertThat(reserve(newBuyer(), party.eventId(), quantityBody(party.zoneId(), 4))).hasStatus(201);
 	}
 
 	@Test
@@ -451,7 +482,7 @@ class ReopenSaleTests extends PaymentApiTest {
 		assertThat(checkout(ana, party.eventId()).getResponse().getStatus()).isBetween(200, 299);
 		close(party.eventId());
 		assertThat(reopen(party.eventId())).hasStatusOk();
-		windowStarts(party.eventId());
+		saleIsOpen(party.eventId());
 
 		assertThat(checkout(ana, party.eventId()).getResponse().getStatus()).isBetween(200, 299);
 		String reservation = idOfCreated(

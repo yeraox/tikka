@@ -8,6 +8,8 @@ import java.time.temporal.ChronoUnit;
 import com.tikka.ManagementApiTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 /** Cases 28 to 34, 36 to 38: reviewing, approving and rejecting. */
@@ -38,6 +40,26 @@ class AdminReviewTests extends ManagementApiTest {
 		return Instant.now().plus(days, ChronoUnit.DAYS).plus(plusMinutes, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.SECONDS);
 	}
 
+	private static Instant minutesAfter(Instant moment, long minutes) {
+		return moment.plus(minutes, ChronoUnit.MINUTES);
+	}
+
+	/** An event that sells between those two moments. */
+	private EventBody selling(Instant opens, Instant closes) {
+		return validBody(venue).withStartsAt(opens.plus(20, ChronoUnit.DAYS)).withSale(opens, closes);
+	}
+
+	private void assertTooCloseTo(long conflicting, long id) {
+		MvcTestResult result = approve(id);
+
+		assertThat(result).hasStatus(409);
+		assertThat(code(result)).isEqualTo("SALE_OPENING_TOO_CLOSE");
+		assertThat(longOf(result, "$.conflictingEventId")).isEqualTo(conflicting);
+		assertThat(statusOf(ana, id)).isEqualTo("IN_REVIEW");
+		assertThat(isInPublicCatalog(id)).isFalse();
+	}
+
+	/** A sale of two hours. */
 	private EventBody opening(Instant moment) {
 		return validBody(venue).withSaleOpensAt(moment).withStartsAt(moment.plus(20, ChronoUnit.DAYS));
 	}
@@ -168,61 +190,80 @@ class AdminReviewTests extends ManagementApiTest {
 				.containsExactly(body.saleClosesAt().toString());
 	}
 
-	// ---------------------------------------------------------------- cases 32 to 34
+	// ---------------------------------------------------------------- cases 32 to 34; phase 11, case 67
 
+	// Case 67
 	@Test
-	void anOpeningLessThanAnHourAfterAnApprovedEventIsRefusedAndStaysInReview() {
+	void aSaleOpeningLessThanThirtyMinutesAfterAnApprovedOneClosesIsRefusedAndStaysInReview() {
 		Instant first = inDays(40, 0);
+		approved(ana, boss, opening(inDays(35, 0)));
 		long approved = approved(ana, boss, opening(first));
-		long second = inReview(ana, opening(first.plus(59, ChronoUnit.MINUTES)));
 
-		MvcTestResult result = approve(second);
-
-		assertThat(result).hasStatus(409);
-		assertThat(code(result)).isEqualTo("SALE_OPENING_TOO_CLOSE");
-		assertThat(longOf(result, "$.conflictingEventId")).isEqualTo(approved);
-		assertThat(statusOf(ana, second)).isEqualTo("IN_REVIEW");
-		assertThat(isInPublicCatalog(second)).isFalse();
+		assertTooCloseTo(approved, inReview(ana, opening(minutesAfter(first, 120 + 29))));
 	}
 
+	// Case 67
 	@Test
-	void anOpeningLessThanAnHourBeforeAnApprovedEventIsRefusedToo() {
+	void aSaleClosingLessThanThirtyMinutesBeforeAnApprovedOneOpensIsRefusedToo() {
 		Instant first = inDays(40, 0);
+		approved(ana, boss, opening(inDays(45, 0)));
 		long approved = approved(ana, boss, opening(first));
-		long second = inReview(ana, opening(first.minus(59, ChronoUnit.MINUTES)));
 
-		MvcTestResult result = approve(second);
+		assertTooCloseTo(approved, inReview(ana, opening(minutesAfter(first, -120 - 29))));
+	}
 
-		assertThat(result).hasStatus(409);
-		assertThat(code(result)).isEqualTo("SALE_OPENING_TOO_CLOSE");
-		assertThat(longOf(result, "$.conflictingEventId")).isEqualTo(approved);
+	// Case 67
+	/** The approved sale takes the minutes 0 to 90 and the other one, those of the row. */
+	@ParameterizedTest(name = "{2}")
+	@CsvSource({ "80, 200, it opens before the approved one closes", "-110, 10, it closes after the approved one opens",
+			"30, 60, inside the approved one", "-10, 100, around the approved one",
+			"90, 210, right after the approved one", "-120, 0, right before the approved one" })
+	void aSaleThatOverlapsAnApprovedOneOrTouchesItIsRefused(long opens, long closes, String description) {
+		Instant first = inDays(40, 0);
+		long approved = approved(ana, boss, selling(first, minutesAfter(first, 90)));
+
+		assertTooCloseTo(approved, inReview(ana, selling(minutesAfter(first, opens), minutesAfter(first, closes))));
+	}
+
+	// Case 67
+	@Test
+	void anApprovedSaleThatIsAlreadyOverCountsTheSameWay() {
+		Instant opens = inDays(0, 15);
+		long over = approved(ana, boss, validBody(venue));
+		long next = inReview(ana, opening(opens));
+		fixtures.saleWindow(over, minutesAfter(opens, -29 - 60), minutesAfter(opens, -29));
+
+		assertTooCloseTo(over, next);
+
+		fixtures.saleWindow(over, minutesAfter(opens, -30 - 60), minutesAfter(opens, -30));
+		assertThat(approve(next)).hasStatusOk();
 	}
 
 	@Test
 	void theSameMomentIsTooClose() {
 		Instant first = inDays(40, 0);
-		approved(ana, boss, opening(first));
-		long second = inReview(ana, opening(first));
+		long approved = approved(ana, boss, opening(first));
 
-		assertThat(approve(second)).hasStatus(409);
+		assertTooCloseTo(approved, inReview(ana, opening(first)));
 	}
 
 	@Test
 	void theRuleCountsEventsOfAnyVenueAndAnyOrganizer() {
 		Instant first = inDays(40, 0);
 		Person other = organizer();
-		approved(other, boss, validBody(newVenue()).withSaleOpensAt(first).withStartsAt(first.plus(20, ChronoUnit.DAYS)));
-		long second = inReview(ana, opening(first.plus(30, ChronoUnit.MINUTES)));
+		long approved = approved(other, boss,
+				validBody(newVenue()).withSaleOpensAt(first).withStartsAt(first.plus(20, ChronoUnit.DAYS)));
 
-		assertThat(approve(second)).hasStatus(409);
+		assertTooCloseTo(approved, inReview(ana, opening(minutesAfter(first, 120 + 29))));
 	}
 
+	// Case 67
 	@Test
-	void exactlyOneHourApartIsApprovedBeforeAndAfter() {
+	void withExactlyThirtyMinutesBetweenSalesItIsApprovedBeforeAndAfter() {
 		Instant first = inDays(40, 0);
-		approved(ana, boss, opening(first));
-		long after = inReview(ana, opening(first.plus(60, ChronoUnit.MINUTES)));
-		long before = inReview(ana, opening(first.minus(60, ChronoUnit.MINUTES)));
+		approved(ana, boss, selling(first, minutesAfter(first, 20)));
+		long after = inReview(ana, opening(minutesAfter(first, 20 + 30)));
+		long before = inReview(ana, opening(minutesAfter(first, -30 - 120)));
 
 		assertThat(approve(after)).hasStatusOk();
 		assertThat(approve(before)).hasStatusOk();
@@ -261,7 +302,7 @@ class AdminReviewTests extends ManagementApiTest {
 	void aMissingOrEmptyReasonOrOneOverFiveHundredCharactersIsAValidationError() {
 		long id = inReview(ana, venue);
 
-		for (String json : new String[] { "{}", "{\"reason\": \"\"}", "{\"reason\": \"   \"}",
+		for (String json : new String[] { "{}", "{\"reason\": \"\"}", "{\"reason\": \"   \"}", "{\"reason\": \"\\u200b\\u00a0\"}",
 				"{\"reason\": \"" + "x".repeat(501) + "\"}" }) {
 			MvcTestResult result = reject(id, json);
 			assertThat(result).hasStatus(400);

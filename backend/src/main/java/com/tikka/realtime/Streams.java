@@ -1,6 +1,7 @@
 package com.tikka.realtime;
 
 import java.io.IOException;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -17,12 +18,14 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 class Streams implements SmartLifecycle {
 
 	/** One connection: of an event's map, or (when {@code eventId} is null) of an account. */
-	private record Client(SseEmitter emitter, Long eventId, Long accountId) {
+	private record Client(SseEmitter emitter, Long eventId, Long accountId, String address) {
 	}
 
 	private final Set<Client> clients = ConcurrentHashMap.newKeySet();
 
 	private final AtomicInteger open = new AtomicInteger();
+
+	private final Map<String, Integer> openByAddress = new ConcurrentHashMap<>();
 
 	private final RealtimeProperties properties;
 
@@ -32,21 +35,26 @@ class Streams implements SmartLifecycle {
 		this.properties = properties;
 	}
 
-	SseEmitter openForEvent(long eventId) {
-		return open(eventId, null);
+	SseEmitter openForEvent(long eventId, String address) {
+		return open(eventId, null, address);
 	}
 
-	SseEmitter openForAccount(long accountId) {
-		return open(null, accountId);
+	SseEmitter openForAccount(long accountId, String address) {
+		return open(null, accountId, address);
 	}
 
-	private SseEmitter open(Long eventId, Long accountId) {
+	private SseEmitter open(Long eventId, Long accountId, String address) {
+		if (openByAddress.merge(address, 1, Integer::sum) > properties.maxStreamsPerAddress()) {
+			left(address);
+			throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_STREAMS");
+		}
 		if (open.incrementAndGet() > properties.maxStreams()) {
 			open.decrementAndGet();
+			left(address);
 			throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "TOO_MANY_STREAMS");
 		}
 		SseEmitter emitter = new SseEmitter(0L);
-		Client client = new Client(emitter, eventId, accountId);
+		Client client = new Client(emitter, eventId, accountId, address);
 		Runnable forget = () -> forget(client);
 		emitter.onCompletion(forget);
 		emitter.onTimeout(forget);
@@ -111,7 +119,12 @@ class Streams implements SmartLifecycle {
 	private void forget(Client client) {
 		if (clients.remove(client)) {
 			open.decrementAndGet();
+			left(client.address());
 		}
+	}
+
+	private void left(String address) {
+		openByAddress.computeIfPresent(address, (key, count) -> count > 1 ? count - 1 : null);
 	}
 
 }

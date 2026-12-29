@@ -51,8 +51,8 @@ pending="$(psql -At -c "SELECT count(*) FROM orders WHERE status = 'PENDING'")"
 [ "$pending" -eq 0 ] || problem "$pending orders are still PENDING"
 
 if [ "$MODE" = full ]; then
-  places="$(psql -At -c "SELECT COALESCE(sum(o.quantity), 0) FROM orders o JOIN event e ON e.id = o.event_id
-                          WHERE e.name = 'Carga B' AND o.status IN ('PENDING', 'PAID')")"
+  places="$(psql -At -c "SELECT COALESCE(sum(o.quantity), 0) FROM orders o JOIN zone z ON z.id = o.zone_id
+                          WHERE z.name = 'Pista' AND o.status IN ('PENDING', 'PAID')")"
   [ "$places" -eq 200 ] || problem "the general zone did not fill up: $places of 200 places"
   echo "general zone: $places of 200 places sold"
 fi

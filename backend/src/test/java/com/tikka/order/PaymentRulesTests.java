@@ -238,40 +238,43 @@ class PaymentRulesTests extends OrderApiTest {
 		assertThat(heldSeats(show.eventId(), show.zoneId())).containsExactlyInAnyOrder(show.seat(0), show.seat(1));
 	}
 
-	// ---------------------------------------------------------------- account limit (case 11)
+	// ---------------------------------------------------------------- one purchase per account (case 11, phase 11 case 55)
 
 	@Test
-	void theAccountLimitCountsWhatWasAlreadyBought() {
+	void whatWasAlreadyBoughtPreventsReservingAgain() {
 		buySeats(ana, show, 0, 1, 2);
 
 		assertProblem(reserve(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(3), show.seat(4))),
-				409, "PURCHASE_LIMIT_EXCEEDED");
+				409, "ALREADY_PURCHASED_IN_EVENT");
 	}
 
 	@Test
-	void aRejectionForTheAccountLimitHoldsNothingMore() {
+	void aRejectionForAnEarlierPurchaseHoldsNothingMore() {
 		buySeats(ana, show, 0, 1, 2);
 
-		reserve(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(3), show.seat(4)));
+		reserve(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(3)));
 
 		assertThat(heldSeats(show.eventId(), show.zoneId())).isEmpty();
 	}
 
 	@Test
-	void reservingExactlyTheRemainingPlacesUpToTheLimitIsAccepted() {
+	void reservingWhatWouldStillFitInTheLimitIsRejectedToo() {
 		buySeats(ana, show, 0, 1, 2);
 
-		assertThat(reserve(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(3)))).hasStatus(201);
+		assertProblem(reserve(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(3))),
+				409, "ALREADY_PURCHASED_IN_EVENT");
 	}
 
 	@Test
-	void theAccountLimitCountsWhatWasAlreadyBoughtInAGeneralZoneToo() {
+	void whatWasAlreadyBoughtInAGeneralZonePreventsReservingAgainToo() {
 		GeneralEvent party = generalEvent(20);
 		buyPlaces(ana, party, 3);
 
 		assertProblem(reserve(ana, party.eventId(), quantityBody(party.zoneId(), 2)),
-				409, "PURCHASE_LIMIT_EXCEEDED");
-		assertThat(reserve(ana, party.eventId(), quantityBody(party.zoneId(), 1))).hasStatus(201);
+				409, "ALREADY_PURCHASED_IN_EVENT");
+		assertProblem(reserve(ana, party.eventId(), quantityBody(party.zoneId(), 1)),
+				409, "ALREADY_PURCHASED_IN_EVENT");
+		assertThat(availablePlaces(party.eventId(), party.zoneId())).isEqualTo(17);
 	}
 
 	@Test

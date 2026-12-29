@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,6 +16,11 @@ public class TestFixtures {
 	private final JdbcTemplate jdbc;
 
 	private Long organizerId;
+
+	private int pastSales;
+
+	/** Events whose sale is over only because another one took the turn, not because the test said so. */
+	private final Set<Long> waiting = new HashSet<>();
 
 	public TestFixtures(JdbcTemplate jdbc) {
 		this.jdbc = jdbc;
@@ -33,10 +40,9 @@ public class TestFixtures {
 				Long.class, venueId, name, type);
 	}
 
-	/** Its sale closes when it starts (or an hour after the opening, for an event that started before it). */
+	/** Its sale lasts two hours. */
 	public long event(long venueId, String name, String status, Instant startsAt, Instant saleOpensAt) {
-		Instant closes = startsAt.isAfter(saleOpensAt) ? startsAt : saleOpensAt.plus(1, ChronoUnit.HOURS);
-		return event(venueId, name, status, startsAt, saleOpensAt, closes);
+		return event(venueId, name, status, startsAt, saleOpensAt, saleOpensAt.plus(2, ChronoUnit.HOURS));
 	}
 
 	public long event(long venueId, String name, String status, Instant startsAt, Instant saleOpensAt, Instant saleClosesAt) {
@@ -48,6 +54,7 @@ public class TestFixtures {
 
 	/** Arranges the clock: moves the current sale window of an event. */
 	public void saleWindow(long eventId, Instant opensAt, Instant closesAt) {
+		waiting.remove(eventId);
 		jdbc.update("UPDATE event SET sale_opens_at = ?, sale_closes_at = ? WHERE id = ?", Timestamp.from(opensAt),
 				Timestamp.from(closesAt), eventId);
 	}
@@ -57,10 +64,46 @@ public class TestFixtures {
 		jdbc.update("UPDATE event SET organizer_id = ? WHERE id = ?", accountId, eventId);
 	}
 
-	/** An approved event that starts in {@code daysFromNow} days, with sales already open. */
+	/**
+	 * An approved event that starts in {@code daysFromNow} days, on sale now. There is one sale at a time: whichever
+	 * was open waits ({@link #onSale} gives it the turn again). A reservation outlives the sale it was made in.
+	 */
 	public long approvedEvent(long venueId, String name, long daysFromNow) {
-		Instant now = Instant.now();
-		return event(venueId, name, "APPROVED", now.plus(daysFromNow, ChronoUnit.DAYS), now.minus(1, ChronoUnit.DAYS));
+		return approvedEvent(venueId, name, Instant.now().plus(daysFromNow, ChronoUnit.DAYS));
+	}
+
+	public long approvedEvent(long venueId, String name, Instant startsAt) {
+		long event = event(venueId, name, "DRAFT", startsAt, Instant.now());
+		onSale(event);
+		jdbc.update("UPDATE event SET status = 'APPROVED' WHERE id = ?", event);
+		return event;
+	}
+
+	/** Time passes: the sale of this event opened a minute ago, and any other that would coincide is over. */
+	public void onSale(long eventId) {
+		Instant opened = Instant.now().minus(1, ChronoUnit.MINUTES);
+		Instant closes = opened.plus(2, ChronoUnit.HOURS);
+		jdbc.queryForList("""
+				SELECT id FROM event
+				WHERE status = 'APPROVED' AND id <> ? AND sale_opens_at < ? AND sale_closes_at > ?""", Long.class,
+				eventId, Timestamp.from(closes), Timestamp.from(opened)).forEach(other -> {
+					saleIsOver(other);
+					waiting.add(other);
+				});
+		saleWindow(eventId, opened, closes);
+	}
+
+	/** A buyer visits an event during its sale: if it was waiting, it takes the turn. */
+	public void visit(long eventId) {
+		if (waiting.contains(eventId)) {
+			onSale(eventId);
+		}
+	}
+
+	/** Time passes: the sale of this event was days ago, on a day of its own. */
+	public void saleIsOver(long eventId) {
+		Instant opened = Instant.now().minus(10L + ++pastSales, ChronoUnit.DAYS);
+		saleWindow(eventId, opened, opened.plus(2, ChronoUnit.HOURS));
 	}
 
 	public long eventZone(long eventId, long zoneId, String price, Integer capacity) {
@@ -92,6 +135,11 @@ public class TestFixtures {
 			ids[number - 1] = seat(zoneId, row, number);
 		}
 		return ids;
+	}
+
+	/** Puts an aisle in a row, after that seat. */
+	public void aisleAfter(long zoneId, String row, int number) {
+		jdbc.update("UPDATE seat SET block = block + 1 WHERE zone_id = ? AND row_label = ? AND number > ?", zoneId, row, number);
 	}
 
 	/** An accessible seat at {@code number} and its companion seat at {@code number + 1}. Returns {accessible, companion}. */

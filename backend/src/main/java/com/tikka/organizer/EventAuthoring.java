@@ -74,6 +74,7 @@ class EventAuthoring {
 
 	EventDetail update(long organizerId, long eventId, EventRequest request) {
 		tx.executeWithoutResult(status -> {
+			calendar.lockOpenings();
 			lock(organizerId, eventId);
 			EventDetail current = mine(organizerId, eventId);
 			if ("IN_REVIEW".equals(current.status())) {
@@ -115,6 +116,9 @@ class EventAuthoring {
 		boolean changesClosing = !request.saleClosesAt().equals(current.saleClosesAt());
 		if (salesOpen && (changesMoney(current, request) || changesCategory || changesClosing)) {
 			throw new ApiException(HttpStatus.CONFLICT, "SALE_OPEN_LOCKED");
+		}
+		if (request.saleClosesAt().isAfter(current.saleClosesAt())) {
+			calendar.requireApart(current.id(), request.saleOpensAt(), request.saleClosesAt());
 		}
 		jdbc.sql("UPDATE event SET name = ?, starts_at = ?, sale_closes_at = ?, purchase_limit = ?, category = ? WHERE id = ?")
 				.params(request.name().trim(), Timestamp.from(request.startsAt()), Timestamp.from(request.saleClosesAt()),
@@ -171,7 +175,7 @@ class EventAuthoring {
 			}
 			calendar.requireValidWindow(opensAt, closesAt, current.startsAt());
 			calendar.requireFuture(opensAt);
-			calendar.requireApart(eventId, opensAt);
+			calendar.requireApart(eventId, opensAt, closesAt);
 			jdbc.sql("UPDATE event SET sale_opens_at = ?, sale_closes_at = ? WHERE id = ?")
 					.params(Timestamp.from(opensAt), Timestamp.from(closesAt), eventId).update();
 		});

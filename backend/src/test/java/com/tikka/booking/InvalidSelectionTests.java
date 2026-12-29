@@ -2,6 +2,8 @@ package com.tikka.booking;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.stream.LongStream;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -54,6 +56,17 @@ class InvalidSelectionTests extends BookingApiTest {
 	void repeatedSeatsAreRejected() {
 		assertProblem(reserve(ana, show.eventId(), seatsBody(show.zoneId(), show.seat(0), show.seat(0))),
 				400, "INVALID_SELECTION");
+	}
+
+	// Case 94
+	@Test
+	void seventyThousandSeatsAreRejectedAndHoldNothing() {
+		long[] seats = LongStream.range(0, 70_000).map(offset -> show.seat(0) + offset).toArray();
+
+		assertProblem(reserve(ana, show.eventId(), seatsBody(show.zoneId(), seats)), 400, "INVALID_SELECTION");
+
+		assertThat(heldSeats(show.eventId(), show.zoneId())).isEmpty();
+		assertThat(myReservations(ana)).hasStatusOk().bodyJson().extractingPath("$").asArray().isEmpty();
 	}
 
 	@Test

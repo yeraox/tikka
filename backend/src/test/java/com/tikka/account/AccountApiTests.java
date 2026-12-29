@@ -124,6 +124,23 @@ class AccountApiTests extends IntegrationTest {
 		assertThat(register(credentials("ana@mail.com", "x".repeat(65)))).hasStatus(400);
 	}
 
+	// Phase 11, case 92: the hash takes 72 bytes, and an "ñ" is two
+	@Test
+	void aPasswordLongerThanSeventyTwoBytesIsRejected() {
+		assertThat(register(credentials("ana@mail.com", "ñ".repeat(37)))).hasStatus(400)
+				.bodyJson().isLenientlyEqualTo("{\"code\": \"VALIDATION_ERROR\", \"fields\": [\"password\"]}");
+		assertThat(register(credentials("ana@mail.com", "ñ".repeat(36)))).hasStatus(201);
+	}
+
+	// Phase 11, case 93
+	@Test
+	void anEmailLongerThanTwoHundredFiftyFourCharactersIsRejected() {
+		String domain = ("d".repeat(60) + ".").repeat(4) + "com"; // 247 characters
+		assertThat(register(credentials("a".repeat(7) + "@" + domain, PASSWORD))).hasStatus(400)
+				.bodyJson().isLenientlyEqualTo("{\"code\": \"VALIDATION_ERROR\", \"fields\": [\"email\"]}");
+		assertThat(register(credentials("a".repeat(6) + "@" + domain, PASSWORD))).hasStatus(201);
+	}
+
 	@Test
 	void responsesNeverExposeThePasswordOrItsHash() {
 		assertThat(register(credentials("ana@mail.com", PASSWORD)))
@@ -221,6 +238,20 @@ class AccountApiTests extends IntegrationTest {
 		assertThat(mvc.post().uri("/api/auth/login").cookie(token).header("X-XSRF-TOKEN", token.getValue())
 				.contentType(MediaType.APPLICATION_JSON).content(credentials("ana@mail.com", PASSWORD)))
 				.hasStatusOk();
+	}
+
+	// Phase 11, case 100: the role can change while the session is open
+	@Test
+	void aBuyerMadeOrganizerIsOneInTheSessionThatWasAlreadyOpen() {
+		assertThat(register(credentials("ana@mail.com", PASSWORD))).hasStatus(201);
+		Cookie session = sessionCookieAfterLoginAs("ana@mail.com", PASSWORD);
+		jdbc.update("UPDATE account SET role = 'ORGANIZER' WHERE email = 'ana@mail.com'");
+
+		assertThat(mvc.get().uri("/api/auth/me").cookie(session)).hasStatusOk()
+				.bodyJson().isLenientlyEqualTo("{\"role\": \"ORGANIZER\"}");
+
+		assertThat(mvc.get().uri("/api/organizer/events").cookie(session)).hasStatusOk();
+		assertThat(mvc.get().uri("/api/reservations").cookie(session)).hasStatus(403);
 	}
 
 }

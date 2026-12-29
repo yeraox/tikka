@@ -11,14 +11,18 @@ local now = nowMs()
 purgeAccount(acct, now)
 purgeZone(event, zone, now)
 
+-- One purchase per account and event. A reservation being paid is told below as the live one it is.
+local live = redis.call('HEXISTS', 'acct:' .. acct, event) == 1
+if bought > 0 and not live then return {'ALREADY_PURCHASED_IN_EVENT'} end
+
 local session = 'co:' .. acct .. ':' .. event
 local sessionExp = tonumber(redis.call('HGET', session, 'exp') or '0')
 if sessionExp <= now then return {'CHECKOUT_EXPIRED'} end
 local sessionExt = redis.call('HGET', session, 'ext') or '0'
 
-if redis.call('HEXISTS', 'acct:' .. acct, event) == 1 then return {'ALREADY_RESERVED_IN_EVENT'} end
-if redis.call('HLEN', 'acct:' .. acct) >= 2 then return {'TOO_MANY_ACTIVE_RESERVATIONS'} end
-if bought + qty > limit then return {'PURCHASE_LIMIT_EXCEEDED'} end
+if live then return {'ALREADY_RESERVED_IN_EVENT'} end
+if redis.call('HLEN', 'acct:' .. acct) >= 1 then return {'TOO_MANY_ACTIVE_RESERVATIONS'} end
+if qty > limit then return {'PURCHASE_LIMIT_EXCEEDED'} end
 
 if kind == 'SEATED' then
   local unavailable = {}
