@@ -23,6 +23,10 @@ _Evitar_: pista (solo es un ejemplo de zona general)
 Una plaza identificada por fila y número dentro de una **Zona numerada**.
 _Evitar_: butaca, localidad
 
+**Bloque** (`Block`):
+Asientos seguidos de una fila sin pasillo en medio. Entre dos bloques hay un pasillo.
+_Evitar_: tramo, isla
+
 **Asiento accesible** (`AccessibleSeat`):
 **Asiento** adaptado para personas con movilidad reducida. Se puede reservar solo o junto a su **Asiento de acompañante**. El **Comprador** declara que lo necesita y lo acredita en la puerta.
 _Evitar_: asiento de minusválidos
@@ -87,7 +91,7 @@ Derecho de acceso a un **Evento**, con un código único. Nace de un **Pedido** 
 _Evitar_: boleto, ticket (en textos en español)
 
 **Límite por evento** (`PurchaseLimit`):
-Máximo de **Entradas** de un **Evento** para una misma cuenta o tarjeta.
+Máximo de **Entradas** de un **Evento** para una misma cuenta o tarjeta. La cuenta las compra de una vez: hay una sola compra por **Evento**.
 
 **Cola** (`WaitingRoom`):
 Sala de espera que regula cuántos **Compradores** entran a comprar a la vez. Llega en la v1.1.

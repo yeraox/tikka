@@ -1,6 +1,6 @@
 # Fase 11 · Revisión de la v1
 
-**Estado:** en revisión. Casos 1 a 54 aprobados y en verde (backend y frontend), PIT y k6 pasados. Pendiente: la revisión del usuario en local.
+**Estado:** cinco pasadas hechas y todo lo encontrado, arreglado. Falta la revisión visual del usuario en local.
 
 Revisión de todo lo que se ve en la app con los datos de demo: fallos, permisos por rol, navegación y personalidad de las pantallas. La antigua fase 11 (cierre de la v1) pasa a ser la 12, y las siguientes se desplazan también una posición.
 
@@ -49,6 +49,54 @@ De más a menos grave. Todos tienen un test que falla sin el arreglo, salvo los 
 
 
 Antes de cerrar la fase se recorre la app entera con las tres cuentas, en el móvil y en el ordenador, y lo que aparezca se añade aquí.
+
+### Quinta pasada: intentar romperla (28-12-2026)
+
+Casos límite y flujos raros, sin uso normal: direcciones escritas a mano, dos pestañas, cortes de red, relojes de otro país, datos mal hechos y carreras mezcladas. Backend real con dos copias, navegador a 320, 390 y 1280 px. Todo lo encontrado está arreglado y con un test que se vio fallar, salvo F11 (CSS, comprobado en el navegador).
+
+**Web**
+
+| # | Fallo | Arreglo |
+|---|---|---|
+| F1 | Si llegaban dos cambios de asientos a la vez, el mapa perdía uno: un asiento ocupado seguía libre en pantalla. También se perdía el que llegaba mientras cargaba la zona | Los cambios se aplican uno sobre otro (`useQuery.change`) y, si había una carga en curso, se repite |
+| F2 | Si el servidor rechazaba el directo (429 o 503), el mapa se quedaba «sin conexión» para siempre | Se reintenta cada 5 s y al volver la red |
+| F3 | Si se perdía la respuesta del pago, seguía el formulario de la tarjeta aunque el pago estuviera en marcha | Se vuelve a preguntar por la reserva y se ve el pago en curso |
+| F4 | Recargar mientras se pagaba acababa en «esta reserva ya no existe», sin salida | Enlaces a las entradas y al catálogo |
+| F5 | La declaración de accesibilidad hecha para un asiento valía para otro distinto | Se pide otra vez al cambiar de asientos |
+| F6 | Con la compra ya hecha en otra pestaña, el mapa solo daba un error | Vuelve al evento, que lleva a esa compra |
+| F7 | `?cantidad=2.5`, `Infinity` o `presupuesto=-5` dejaban la pantalla sin poder reservar; el campo de cantidad admitía decimales | Se corrigen al leerlos |
+| F8 | Cerrar sesión sin red decía que estaba cerrada, y la sesión seguía abierta | Lo avisa y sigue dentro |
+| F9 | Cerrar sesión desde un pedido dejaba su dirección puesta: la siguiente persona entraba en él. También se quedaban los avisos personales | Primero va al inicio; los avisos se borran |
+| F10 | Al entrar con otra cuenta en otra pestaña, la primera seguía mostrando a la persona anterior y sus entradas | Se comprueba quién es al volver a la pestaña |
+| F11 | Un nombre de evento largo sin espacios desbordaba el catálogo de **todos** y sacaba de la pantalla la lista del organizador | Los nombres se parten |
+| F12 | Una respuesta que no es JSON (502 del proxy), una página que falla al dibujarse o el almacenamiento bloqueado daban la pantalla de error de la librería o un mensaje sin sentido | Error propio con «Reintentar» |
+| F13 | Con el servidor caído, mandaba a escribir la contraseña | «Reintentar», sin salir de la página |
+| F14 | El catálogo decía «Abre en 5 h» de una venta que abre dentro de 10 días | Da la fecha |
+| F15 | Buscar «jardin» no encontraba «jardín» | La búsqueda ignora los acentos |
+| F16 | Las horas del formulario eran las del ordenador del organizador, no las de Madrid que se ven en el resto de la web | `venueTime.ts`, probado con los dos cambios de hora del año |
+| F17 | Un evento aprobado cuya hora tenía segundos no se podía editar: el formulario los perdía | Una hora que no se toca vuelve como vino |
+| F18 | Precios como `1e3`, `0x10` o `12.345` se cambiaban sin avisar; aforos o nombres demasiado largos daban un error sin decir dónde | Mensaje en su campo |
+| F19 | Si un evento nuevo se creaba pero no se podía enviar a revisión, la pantalla seguía en «nuevo»: al recargar se perdía de vista | Va a la página del evento y dice por qué |
+| F20 | Si otro administrador decidía antes, el evento seguía en la cola | La cola se actualiza y lo dice |
+| F21 | Entrar con una cuenta de otro tipo llevaba a «no tienes permiso»; `/eventos/abc` decía «algo ha fallado» | A su inicio; «no encontramos esta página» |
+
+**Backend**
+
+| # | Fallo | Arreglo |
+|---|---|---|
+| F22 | `quantity: 2.9` reservaba 2 (y lo mismo en zonas, asientos y límite) | 400: los decimales no se recortan |
+| F23 | Cerrar sesión con otra petición a medias daba un 500, y ensuciaba el log con trazas al terminar un directo | 401 `AUTHENTICATION_REQUIRED` |
+| F24 | Un formulario con ficheros mal hecho daba un 500 | 415: la API no admite ficheros |
+| F25 | Se podían crear eventos con un nombre invisible, con saltos de línea o con marcas que giran el texto de alrededor | 400 (`ReadableText`), también en el motivo de rechazo |
+| F26 | Los errores 404, 405 y 415 del framework no llevaban `code` | Ya lo llevan |
+| F27 | A quien se hacía organizador con la sesión abierta le salía su pantalla nueva, pero todo le daba 403 | La sesión toma el papel nuevo |
+| F28 | En la demo, dos ventas quedaban a 29 min 59,96 s, no a 30 | Una sola hora de partida, sin segundos |
+
+**Atacado sin encontrar fallo:** 30 cuentas reservando, pagando, ampliando y soltando a la vez (nunca dos reservas vivas ni dos compras); la misma compra en dos pestañas con los dos pagos a la vez; la venta que se cierra con gente dentro (quien tiene reserva puede pagar, nadie más entra); aprobar, rechazar y editar el mismo evento a la vez, 20 veces; 12 registros con el mismo correo; cookies viejas o rotas; pedidos de otra persona; doble clic y Enter repetido.
+
+**Sin probar:** Safari y Firefox, lector de pantalla real y móviles físicos.
+
+**Dudas:** ver «Dudas resueltas».
 
 ## Qué se hace
 
@@ -193,12 +241,94 @@ Concretado al programarlo (se puede cambiar en `SaleCalendar`): un turno dura **
 
 **Demo:** las ventas duran horas, así que al arrancar con el perfil `demo` se vuelven a abrir las que se hayan cerrado. «Monólogos en la Sala Faro» se deja cerrada a propósito, para probar a reabrirla.
 
+### Cuarta pasada (aprobada el 28-12-2026)
+
+Sale de una auditoría con pruebas reales y de tres decisiones del usuario. Donde choque con los casos 5, 13, 17, 36, 42 y 43, **manda esta pasada**.
+
+**Decisiones del usuario**
+
+- **Una sola compra por cuenta y evento**, de 1 al límite de entradas. Después, ninguna más.
+- **Ventas de 2 horas como máximo**, nunca dos a la vez en toda la plataforma y con 30 minutos entre el cierre de una y la apertura de otra. Desaparece «Mis reservas»: la reserva sigue existiendo, pero solo hay una activa por cuenta.
+- **Las recomendaciones no cruzan pasillos.** A mano sí se puede.
+- El límite por tarjeta no cambia: suma lo comprado por todas las cuentas.
+
+**Compra única** (reservas y pagos: subagente ciego)
+
+«Haber comprado» es tener en el evento un pedido `PAID` o `PENDING`. Los `FAILED`, `EXPIRED` y `REFUNDED` no cuentan.
+
+55. Tras comprar 1 entrada con límite 4, reservar otra da 409 `ALREADY_PURCHASED_IN_EVENT` y no aparta nada.
+56. Tampoco se puede en otra zona del mismo evento.
+57. Tras comprar, `POST /api/events/{id}/checkout` da 409 `ALREADY_PURCHASED_IN_EVENT`.
+58. Con un pago en curso no se abre sesión (409 `ALREADY_PURCHASED_IN_EVENT`) ni se reserva (409; `ALREADY_RESERVED_IN_EVENT` si la reserva que se paga sigue viva).
+59. Tras un pago rechazado, caducado o reembolsado, sí se puede comprar, hasta el límite entero.
+60. Haber comprado en un evento no impide comprar en otro.
+61. Con la venta reabierta, quien ya compró sigue sin poder.
+62. `GET /api/me/events/{id}/purchase`: con algo comprado, `remaining` es 0; sin comprar, es el límite menos lo reservado.
+63. PostgreSQL rechaza un segundo pedido `PENDING` o `PAID` de la misma cuenta y evento. Pagar una reserva en ese caso da 409 `ALREADY_PURCHASED_IN_EVENT`, sin pedido nuevo, y sus plazas quedan libres.
+64. Web: con 1 entrada comprada, la ficha dice «Ya has comprado en este evento», enlaza a Mis entradas y no ofrece comprar.
+65. Web: las URL directas de preferencias y plazas devuelven al evento.
+
+**Ventas de 2 horas** (subagente ciego en el backend)
+
+66. Un turno de 2 horas justas vale; con 1 minuto más, 400 `SALE_TOO_LONG`.
+67. No se aprueba un evento cuya venta coincida con la de otro aprobado o quede a menos de 30 minutos de ella, antes o después (409 `SALE_OPENING_TOO_CLOSE`, con `conflictingEventId`). Con 30 minutos justos, sí.
+68. Lo mismo al reabrir una venta.
+69. Lo mismo al cambiar el cierre de un evento aprobado.
+70. Dos aprobaciones a la vez de ventas que coinciden: solo entra una.
+71. Con una reserva activa en un evento, reservar en otro da 409 `TOO_MANY_ACTIVE_RESERVATIONS`.
+72. PostgreSQL rechaza dos eventos aprobados con ventas que coincidan.
+73. Web: «Mis reservas» no está en el menú y `/reservas` lleva al inicio.
+74. Web: con una compra a medias, la franja y la ficha enlazan directamente a ella.
+75. Web: el formulario del organizador avisa si la venta pasa de 2 horas.
+
+**Pasillos**
+
+Cada asiento tiene un bloque (`block`, desde 1): los de una fila con el mismo bloque no tienen pasillo en medio.
+
+76. Fila de 12 con pasillo entre el 6 y el 7: para 2 personas nunca se proponen el 6 y el 7.
+77. Para 3 y 4 personas, todos quedan al mismo lado.
+78. Si solo quedan libres el 6 y el 7, no se proponen juntos.
+79. Si el grupo no cabe en ningún bloque de una fila, se propone otra fila o zona donde quepa.
+80. Una fila sin pasillo funciona como antes.
+81. Un accesible y su acompañante separados por un pasillo no se proponen juntos.
+82. `GET /api/events/{id}/zones/{zoneId}/seats` trae el `block` de cada asiento.
+83. Demo: cada accesible y su acompañante están en el mismo bloque.
+84. Web: el mapa pinta el pasillo donde cambia el bloque.
+
+**Fallos de la auditoría** (todos reproducidos)
+
+| # | Fallo | Caso |
+|---|---|---|
+| B32 | Una persona puede ocupar todas las conexiones en directo, y sin directo no se puede reservar | 85. Una IP que llega a su tope (429 `TOO_MANY_STREAMS`) no impide conectar a otra. 86. Web: sin directo, se puede reservar |
+| B33 | Un aforo enorme deja al organizador sin panel | 87. Un aforo por encima de 100.000 da 400 y no crea el evento |
+| B34 | Con Redis caído, el catálogo falla a quien tiene sesión | 88. Con Redis caído y sesión abierta, el catálogo da 200 y el resto 503 |
+| B35 | Los errores internos llegan como 401 a quien no tiene sesión | 89. Un error interno sin sesión da 500 con `code` |
+| B36 | Si falla la carga de una zona, no se avisa | 90. Web: aparecen el error y «Reintentar» |
+| B37 | Las plazas de una zona general no se actualizan en directo | 91. Web: al reservar otra persona, baja el número |
+| B38 | Registrarse con una contraseña de más de 72 bytes dice «sesión caducada» | 92. Da 400 |
+| B39 | Un email de más de 254 caracteres dice «ya registrado» | 93. Da 400 |
+| B40 | Dan 500 un nombre con carácter nulo, fechas enormes o 70.000 asientos | 94. Cada uno da 400 |
+| B41 | `?volver=/\otro.com` deja la pantalla rota | 95. Web: ese valor lleva al inicio |
+| B42 | «Mis entradas» no dice la zona | 96. Web: dos compras con la misma fila y asientos en zonas distintas se distinguen |
+
+Pasan a la fase 12 (obligatorias antes de publicar): claves por defecto, límite de intentos de login y cookie `Secure` tras un proxy.
+
 ## Hecho
 
 - Backend: módulo nuevo `storefront` (catálogo en una petición, sin ciclo catálogo↔reservas), `EventAvailability`, sesión de compra (`checkout.lua`), reglas de solo comprador en `SecurityConfig`, tipo de recinto (V8) y demo con recintos reales (el derbi no vende el césped).
 - El catálogo sigue respondiendo sin Redis: si no puede leer la ocupación, muestra el evento en venta y la reserva dice la verdad.
 - Frontend: inicio por rol y barra inferior en móvil (oculta durante la compra), «Volver» en cada pantalla, catálogo a ancho completo con filtros, plano del recinto con forma real (`lib/venuePlans.ts`) y vista de lista, asientos recomendados marcados, reloj de la sesión desde las preferencias, entradas agrupadas por compra.
 - `DESIGN.md`: se permite la barra inferior y se describe el plano.
+
+Cuarta pasada:
+
+- **Compra única:** `reserve.lua` y `ReservationService` la comprueban al entrar y al reservar; `V10` la asegura en PostgreSQL con un índice único.
+- **Una venta a la vez:** `SaleCalendar` (2 horas, 30 minutos entre ventas) al aprobar, al reabrir y al alargar el cierre. `V12` acorta las ventas que ya existan y pone una restricción de exclusión.
+- **Pasillos:** `V11` añade `seat.block`. En las filas que ya existían, el pasillo queda donde lo pintaba el mapa, sin separar a un accesible de su acompañante.
+- **Auditoría:** `FailureFilter` sustituye a `RedisOutageFilter`: todo lo que nadie trata sale como `ProblemDetail`, y el catálogo se lee sin sesión. Tope de 100 conexiones en directo por IP (`tikka.realtime.max-streams-per-address`); detrás de un proxy, la IP llega en `X-Forwarded-For`.
+- **Demo:** solo hay una venta abierta («Noches de verano») y las demás van detrás, cada dos horas y media. Al arrancar otro día, las cerradas ocupan los siguientes huecos libres.
+- **Web:** fuera «Mis reservas»; la compra a medias se retoma desde la franja o la ficha.
+- **k6:** un solo evento con asientos y pista, y una compra por comprador. `check-invariants.sql` busca además cuentas con dos compras.
 
 ### Tests existentes que han cambiado
 
@@ -226,18 +356,38 @@ Tercera pasada (cambia la regla que comprueban):
 - `CheckoutSessionExpiryTests`: esperaba al final de la primera sesión; en una máquina lenta la reserva se hacía ya en otra y fallaba. Ahora espera al final de su propia reserva. Comprueba lo mismo.
 - `IntegrationTest`: la limpieza entre tests reintenta si choca con la pasarela simulada, que sigue respondiendo de fondo.
 
+Cuarta pasada (cambian las reglas que comprobaban):
+
+- `TestFixtures` y `BookingApiTest`: los eventos de prueba tenían ventas de un mes que coincidían. Ahora duran 2 horas y se turnan: cuando un comprador entra en un evento que esperaba, le toca a él.
+- **Compra única:** `PaymentRulesTests`, `PayingReservationTests`, `PurchaseLimitAtReservationTests`, `PurchaseWhilePayingTests`, `LeaveCheckoutTests`, `ReopenSaleTests`: una cuenta volvía a comprar en el mismo evento. `ZoneByZoneAvailabilityTests`, `SalesSummaryTests` e `InvariantsCheckTests`: solo la preparación, con otros compradores.
+- **2 horas y 30 minutos:** `AdminReviewTests`, `ConcurrentApprovalTests`, `ReopenSaleTests`, `ConcurrentSaleChangesTests`, `OrganizerEventCreationTests`, `OrganizerEditTests`, `LockedBySalesTests`, `DemoDataTests`, `CatalogListTests`.
+- **Una reserva activa:** `PurchaseRulesTests` (se borra `aBuyerCanHoldReservationsInTwoDifferentEvents`, que pedía lo contrario), `ReservationExpiryTests`, `ReservationLifecycleTests`, `SaleCloseTests`, `MapStreamTests`, `MyStreamExpiryTests`, `DeclinedPaymentTests`.
+- **Web:** `PurchaseLimit`, `PurchaseFlow`, `SaleWindows`, `TicketsByOrder`, `AccessPage`, `TicketsPages` (se borran los dos tests de «Mis reservas»), `Organizer`, `errors` y `fixtures.ts`.
+
+Quinta pasada: ninguno cambia lo que comprobaba. `AdminReviewTests` prueba además un motivo de rechazo invisible.
+
 ## Verificación (28-12-2026)
 
-- **Tests:** backend 885, frontend 160, lint y build. En la última batería completa del backend fallaron 2 por el entorno (ver abajo) y pasaron al repetir sus clases.
+- **Tests:** backend 1.007 (996 en la última batería completa y 11 añadidos después, con sus paquetes repetidos), frontend 239, todos en verde; tipos, lint y build limpios.
 - **Reloj de WSL:** en esta máquina el reloj salta varios segundos adelante y atrás (medido: −1,3, +3,3 y +6,7 s en 40 s). Hace fallar de vez en cuando tests que miden tiempo, y en local puede mover la cuenta atrás. No es un fallo de la app.
 - **PIT:** reservas (`ReservationService`, `ReservationController`, `RedisReservations`, `EventAvailability`, `EventAvailabilityController`) 102 de 112 mutantes muertos (91 %); reglas de venta (`SaleCalendar`, `EventSales`, `EventAuthoring`, `EventReview`, `CatalogController`) 96 de 102 (94 %). Quedan 16 sin detectar: casi todos valores de retorno internos o código que el grupo de tests lanzado no recorre. Destapó dos bloqueos sin test: reabrir dos ventas a la vez y editar mientras alguien compra (`ConcurrentSaleChangesTests`; sin los bloqueos, los dos fallan).
-- **k6** (`./run.sh full crowd`, 1.000 compradores, dos copias): 693 plazas pagadas, 4.257 conflictos resueltos, reserva p95 276 ms, zona general 200 de 200, **ninguna invariante violada**, ningún pedido pendiente.
-- **Navegador:** los seis recintos, en móvil claro y escritorio oscuro, sin desbordes.
+- **PIT tras la quinta pasada:** ventas, recomendación y revisión 173 de 183 (95 %); `ReservationService` y `AvailabilityController` 65 de 77 (84 %); `OrderService`, `FailureFilter` y `AuthController` 108 de 128 (84 %). Lo que sobrevive son sobre todo avisos en directo, límites de intentos y salidas de compra, que prueban otras clases no lanzadas en ese grupo. Destapó un hueco real: ningún test comprobaba el importe que se pide a la pasarela ni que se ordene la devolución. Lo cubre `GatewayRequestsTests`.
+- **k6** (`./run.sh full crowd`, 1.000 compradores, dos copias, tras la quinta pasada): 685 plazas pagadas, 2.987 conflictos resueltos, reserva p95 17 ms, zona general 200 de 200, **ninguna invariante violada** (incluida «una compra por cuenta»), ningún pedido pendiente.
+- **Navegador:** los seis recintos, en móvil claro y escritorio oscuro, sin desbordes. En la quinta pasada, además, a 320 px, con dos pestañas, sin red y con teclado.
+
+## Dudas resueltas (28-12-2026)
+
+1. **Comprador que pasa a organizador:** no se puede si tiene entradas, un pago en curso o una compra a medias (409 `ACCOUNT_HAS_PURCHASES`).
+2. **Salir del formulario de evento sin guardar:** pregunta antes, también al cerrar la pestaña o la sesión. Cerrar sesión pasa ahora por `/salir`, que solo funciona desde el menú.
+3. **Venta cerrada:** se puede pagar solo con la reserva ya hecha. Ya era así.
+4. **Correos como `a@localhost`:** se aceptan por ahora.
+
+Al hacerlo apareció otro fallo: el diálogo de rechazar un evento se cancelaba con el botón «Mantener la reserva». Ahora dice «Cancelar».
 
 ## Para retomar
 
 1. **Node 22.22 o superior** (Vitest no arranca con Node 20).
-2. `docker compose up -d`. La demo solo se carga en una base sin recintos: con una base antigua, `docker compose down -v` (borra los datos locales).
+2. `docker compose up -d`. Una base anterior a la cuarta pasada hay que recrearla con `docker compose down -v` (borra los datos locales); la de este equipo ya se recreó el 28-12-2026.
 3. `cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo` y `cd frontend && npm install && npm run dev`.
 4. Revisar con las tres cuentas (`buyer@`, `organizer@`, `admin@tikka.test`, contraseña `demo-password`).
 
@@ -247,15 +397,15 @@ Queda por hacer antes de cerrar:
 
 ## Git recomendado
 
+La cuarta y la quinta pasada van juntas, por capas: tocan los mismos ficheros y separarlas exigiría `git add -p`.
+
 ```bash
-git add backend/src load-test/seed.sql
-git commit -m "feat(sales): sell in short windows that the organizer can reopen"
+git add backend load-test
+git commit -m "feat(sales): allow one purchase per event, one sale at a time and reject malformed input"
 
-git add frontend/src
-git commit -m "feat(frontend): draw every venue, show sale windows and organizer sales"
+git add frontend
+git commit -m "feat(frontend): drop My reservations and harden the app against odd flows"
 
-git add docs DESIGN.md GLOSSARY.md
-git commit -m "docs(phase-11): record the full review, sale windows and venues"
+git add docs DESIGN.md GLOSSARY.md PRODUCT.md
+git commit -m "docs(phase-11): record the fourth and fifth review passes"
 ```
-
-Los arreglos de la segunda pasada van dentro de los dos primeros commits: tocan los mismos ficheros y separarlos exigiría `git add -p`.

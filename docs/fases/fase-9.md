@@ -35,6 +35,8 @@ Todo en `load-test/`, con su propio `compose.yaml` (PostgreSQL, Redis, dos copia
 
 `backend/Dockerfile` empaqueta el jar. Contraseña de todos los compradores de la prueba: la misma de las cuentas de demo.
 
+> Desde la fase 11 (una compra por cuenta y evento, una venta a la vez) hay un solo evento, «Carga A», con las dos zonas: uno de cada cinco compradores va a la pista y el resto busca asiento y, si no lo consigue, prueba en la pista.
+
 **Los dos eventos (con la venta abierta, límite de compra 4):**
 
 | Evento | Zona | Tipo | Plazas |

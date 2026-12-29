@@ -29,7 +29,7 @@ La compra está construida para que el comprador siempre sepa qué paso toca y c
 - Cuentas de demo; login obligatorio antes de reservar.
 - Flujo: catálogo, evento (precios por zona, cuenta atrás de apertura), preferencias (presupuesto, cantidad, accesibilidad), mapa y recomendaciones, reserva con temporizador, pago simulado, mis entradas.
 - Zonas numeradas (asiento concreto) y generales (aforo). Cada compra es de una sola zona.
-- Límite por evento (4 por defecto), por cuenta y por tarjeta; hasta 2 reservas activas en eventos distintos.
+- Límite por evento (4 por defecto), por cuenta y por tarjeta; una sola compra por cuenta y evento, y una reserva activa por cuenta.
 - Pago simulado: éxito, rechazo (un único reintento por cuenta y evento) o sin respuesta.
 - Avisos en tiempo real por SSE (disponibilidad del mapa, reserva caducada, resultado del pago).
 - Roles de organizador y administrador con sus propias pantallas.

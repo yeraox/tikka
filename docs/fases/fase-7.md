@@ -57,6 +57,8 @@ Un webhook repetido no avisa dos veces.
 
 ### Recomendaciones (`/api/events/{eventId}/recommendations`)
 
+> Desde la fase 11 (casos 76 a 81), una propuesta tampoco cruza un pasillo.
+
 Parámetros: `quantity` (obligatorio, de 1 al límite de compra del evento), `budget` (opcional, máximo para el **total**, mayor que 0), `accessible` (opcional, `false` por defecto) y `limit` (opcional, de 1 a 5, 3 por defecto). Parámetro ausente o inválido: 400 `VALIDATION_ERROR`. Evento inexistente: 404 `EVENT_NOT_FOUND`. Redis caído: 503 `RESERVATIONS_UNAVAILABLE`. No aparta nada. No mira si la venta está abierta (reservar ya lo comprueba).
 
 Respuesta: lista (puede estar vacía) de:

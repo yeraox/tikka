@@ -17,15 +17,15 @@ Presupuesto: 0 €.
 - **Zonas** numeradas y generales en un mismo evento. Cada compra es de una sola zona.
 - **Preferencias** antes de entrar: presupuesto, cantidad y si se necesitan asientos accesibles, viendo los precios por zona.
 - **Asientos accesibles** para personas con movilidad reducida, marcados en el mapa y filtrables. Se puede añadir el asiento de acompañante contiguo, que es opcional y cuenta para el límite. El comprador lo declara al comprar y muestra la tarjeta o el certificado de discapacidad en la puerta. Tikka no guarda ese documento.
-- **Recomendación** de plazas, además de la selección manual. No aparta nada hasta confirmar.
+- **Recomendación** de plazas, además de la selección manual. No aparta nada hasta confirmar, y nunca propone asientos a los dos lados de un pasillo.
 - **Mapa** en tiempo real.
 - **Reserva** de 10 minutos, con aviso y una ampliación de 5. Todas las plazas o ninguna.
-- **Venta por turnos** de unas horas (12 como máximo), que cierran al menos 1 hora antes del evento. Si quedan plazas, el organizador abre otro turno de la misma venta.
-- **Límite** por evento (4 por defecto), por cuenta y por tarjeta. Hasta 2 reservas activas por cuenta, en eventos distintos. Tope de peticiones.
+- **Venta por turnos** de 2 horas como máximo, que cierran al menos 1 hora antes del evento. Nunca hay dos ventas a la vez y pasan 30 minutos entre una y otra. Si quedan plazas, el organizador abre otro turno de la misma venta.
+- **Límite** por evento (4 por defecto), por cuenta y por tarjeta. **Una sola compra** por cuenta y evento, y una reserva activa por cuenta. Tope de peticiones.
 - **Pago** simulado con éxito, fallo y sin respuesta. El temporizador se congela mientras responde la pasarela (máximo 2 minutos). Si el cobro se rechaza, se vuelve a la reserva con el tiempo que quedaba (mínimo 2 minutos). Un único reintento por cuenta y evento: con dos rechazos se liberan las plazas. Se puede volver a reservar (desde la v1.1, pasando por el final de la cola).
 - **Mis entradas**, cada una con su código.
 - **Organizador:** crea y gestiona solo sus propios eventos sobre recintos predefinidos, con precios, aforo, límite y apertura de venta, y los envía a revisión. Con la venta abierta no se cambian precios ni zonas; con una entrada vendida no se cambia nada. No hay eventos gratis. Ve un resumen de sus ventas. Cada endpoint comprueba el propietario, con tests.
-- **Administrador:** aprueba o rechaza eventos y concede el rol de organizador. No se aprueba un evento cuya apertura de venta esté a menos de 1 hora de la de otro evento aprobado, o ya haya pasado.
+- **Administrador:** aprueba o rechaza eventos y concede el rol de organizador. No se aprueba un evento cuya venta coincida con la de otro evento aprobado o quede a menos de 30 minutos de ella, o cuya apertura ya haya pasado.
 - **Orden dentro de la v1:** organizador y administrador se hacen después de que la venta funcione. Hasta entonces, los eventos se cargan por script.
 - **Recintos** ficticios: teatro, pabellón, estadio pequeño, sala, festival y plaza circular.
 - **Idiomas:** interfaz en español e inglés. Móvil primero.

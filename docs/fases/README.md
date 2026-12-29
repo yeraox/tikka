@@ -73,7 +73,7 @@ Un proyecto vacío que ya compila, arranca y se prueba solo: backend, frontend, 
 - Script atómico en Redis: comprueba disponibilidad, aforo y límites, y reserva todo o nada.
 - Zonas numeradas (asientos concretos) y generales (contador de aforo).
 - Caducidad a los 10 minutos, ampliación única de 5 y soltar la reserva.
-- Hasta 2 reservas activas por cuenta, en eventos distintos. Nada antes de la apertura de venta.
+- Hasta 2 reservas activas por cuenta, en eventos distintos (desde la fase 11, una). Nada antes de la apertura de venta.
 - Asientos accesibles, con acompañante opcional.
 - Comportamiento si Redis se cae o arranca vacío.
 - Tope de peticiones contra bots.
@@ -127,7 +127,7 @@ Un proyecto vacío que ya compila, arranca y se prueba solo: backend, frontend, 
 **Qué se hace.**
 - Organizador: crea y edita solo sus eventos, y los envía a revisión.
 - Administrador: aprueba o rechaza, y concede el rol de organizador.
-- Reglas: aperturas de venta separadas al menos 1 hora, y nada de cambiar precios o zonas con la venta abierta.
+- Reglas: aperturas de venta separadas al menos 1 hora (desde la fase 11, ventas de 2 horas sin coincidir), y nada de cambiar precios o zonas con la venta abierta.
 
 **Qué vas a aprender.** Autorización por rol y por propietario (evitar IDOR).
 
@@ -181,7 +181,7 @@ Un proyecto vacío que ya compila, arranca y se prueba solo: backend, frontend, 
 **Qué se hace.**
 - README con capturas, cómo arrancarlo y resultados de k6, en dos idiomas.
 - Vídeo corto de la demo.
-- Repaso de seguridad y limpieza.
+- Repaso de seguridad y limpieza. Obligatorio antes de publicar (sale de la auditoría de la fase 11): quitar las claves con valor por defecto, limitar los intentos de inicio de sesión y marcar la cookie como `Secure` detrás de un proxy con HTTPS.
 - Valorar si algún plan gratuito aguanta publicarla en internet.
 
 **Terminada cuando** alguien que no conoce el proyecto puede clonarlo y arrancarlo siguiendo el README.
