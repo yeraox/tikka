@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { anEvent, at, buyer, organizerAccount, problem, seat, session } from '../../test/fixtures'
@@ -105,20 +105,20 @@ describe('Choosing seats', () => {
     await waitFor(() => expect(asked).toBe('120'))
   })
 
-  it('never offers more tickets than the buyer can still buy', async () => {
+  it('never offers more tickets than the limit, whatever the address says', async () => {
     session(buyer)
-    anEvent({}, {}, { bought: 3 })
+    anEvent({ purchaseLimit: 3 })
     let asked: string | null = null
     server.use(http.get('*/api/events/1/recommendations', ({ request }) => {
       asked = new URL(request.url).searchParams.get('quantity')
       return HttpResponse.json([])
     }))
 
-    const { user } = renderApp('/eventos/1/plazas')
+    const { user } = renderApp('/eventos/1/plazas?cantidad=9')
     await user.click(await screen.findByRole('button', { name: /^Pista,.*libres/ }))
 
-    expect(await screen.findByRole('button', { name: 'Reservar 1 entrada' })).toBeInTheDocument()
-    expect(asked).toBe('1')
+    expect(await screen.findByRole('button', { name: 'Reservar 3 entradas' })).toBeInTheDocument()
+    expect(asked).toBe('3')
   })
 })
 
@@ -169,6 +169,80 @@ describe('Live seats', () => {
 
     expect(await screen.findByRole('button', { name: /^Platea,.*58 libres/ })).toBeInTheDocument()
   })
+
+  it('the places left in an open general zone change when someone else reserves (case 91)', async () => {
+    vi.stubGlobal('EventSource', FakeStream)
+    session(buyer)
+    anEvent({}, { 13: [350, 348] })
+    recommendations()
+
+    const { user } = renderApp('/eventos/1/plazas?cantidad=2')
+    await user.click(await screen.findByRole('button', { name: /^Pista,.*libres/ }))
+    await screen.findByText('Quedan 348 de 350')
+    server.use(
+      http.get('*/api/events/1/availability', () => HttpResponse.json([{ zoneId: 13, capacity: 350, available: 344 }])),
+      http.get('*/api/events/1/zones/13/availability', () => HttpResponse.json({ capacity: 350, available: 344 })),
+    )
+    FakeStream.last!.say('places', { zoneId: 13, held: 6, sold: 0 })
+
+    expect(await screen.findByText('Quedan 344 de 350')).toBeInTheDocument()
+  })
+
+  it('without the live connection, reserving still works: the API has the last word (case 86)', async () => {
+    vi.stubGlobal('EventSource', FakeStream)
+    session(buyer)
+    anEvent()
+    recommendations()
+    let sent: unknown
+    server.use(http.post('*/api/events/1/reservations', async ({ request }) => {
+      sent = await request.json()
+      return HttpResponse.json(heldReservation, { status: 201 })
+    }))
+
+    const { user } = renderApp('/eventos/1/plazas?cantidad=2')
+    await user.click(await screen.findByRole('button', { name: /^Pista,.*libres/ }))
+    act(() => FakeStream.last!.onerror?.())
+    expect(await screen.findByText(/el mapa no se actualiza en directo/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reservar 2 entradas' }))
+
+    await waitFor(() => expect(sent).toEqual({ zoneId: 13, quantity: 2 }))
+  })
+})
+
+describe('The seats of a zone', () => {
+  it('when they cannot be loaded, says so and lets you try again (case 90)', async () => {
+    session(buyer)
+    anEvent()
+    recommendations()
+    let down = true
+    server.use(http.get('*/api/events/1/zones/11/seats', () => (down ? problem(503, 'RESERVATIONS_UNAVAILABLE') : HttpResponse.json([seat(612, 'F', 12)]))))
+
+    const { user } = renderApp('/eventos/1/plazas?cantidad=1')
+    await user.click(await screen.findByRole('button', { name: /^Platea,.*libres/ }))
+    const failure = await screen.findByRole('alert')
+    down = false
+    await user.click(within(failure).getByRole('button', { name: 'Reintentar' }))
+
+    expect(await screen.findByRole('button', { name: 'Platea, fila F, asiento 12, libre' })).toBeInTheDocument()
+  })
+
+  it('the aisle is where the block of the row changes, not always in the middle (case 84)', async () => {
+    session(buyer)
+    anEvent()
+    recommendations()
+    server.use(http.get('*/api/events/1/zones/11/seats', () => HttpResponse.json([
+      ...[1, 2, 3, 4].map((n) => seat(600 + n, 'A', n, 'FREE', { block: n <= 1 ? 1 : 2 })),
+      ...[1, 2, 3, 4].map((n) => seat(610 + n, 'B', n)),
+    ])))
+
+    const { user } = renderApp('/eventos/1/plazas?cantidad=1')
+    await user.click(await screen.findByRole('button', { name: /^Platea,.*libres/ }))
+    await screen.findByRole('button', { name: 'Platea, fila A, asiento 1, libre' })
+
+    const afterAisle = screen.getAllByRole('button', { name: /^Platea, fila/ })
+      .filter((b) => b.classList.contains('seat--after-aisle')).map((b) => b.getAttribute('aria-label'))
+    expect(afterAisle).toEqual(['Platea, fila A, asiento 2, libre'])
+  })
 })
 
 describe('Paying', () => {
@@ -187,7 +261,7 @@ describe('Paying', () => {
     expect(await screen.findByRole('heading', { name: '¡Entradas listas!' }, { timeout: 5000 })).toBeInTheDocument()
   })
 
-  it('a first decline after an earlier purchase goes back to the reservation, which is still alive', async () => {
+  it('a first decline after an earlier attempt that expired goes back to the reservation, which is still alive', async () => {
     session(buyer)
     anEvent()
     server.use(
@@ -219,17 +293,7 @@ describe('Paying', () => {
 })
 
 describe('With a reservation in the event', () => {
-  it('the event offers to finish it: there is only one reservation per event, even under the limit', async () => {
-    session(buyer)
-    anEvent({}, {}, { held: 2 })
-
-    renderApp('/eventos/1')
-
-    expect(await screen.findByRole('link', { name: 'Termina tu reserva' })).toHaveAttribute('href', '/reservas')
-    expect(screen.queryByRole('link', { name: 'Comprar entradas' })).not.toBeInTheDocument()
-  })
-
-  it('the seats cannot be entered by their address either', async () => {
+  it('the seats cannot be entered by their address', async () => {
     session(buyer)
     anEvent({}, {}, { held: 2 })
     recommendations()
@@ -237,17 +301,6 @@ describe('With a reservation in the event', () => {
     const { router } = renderApp('/eventos/1/plazas?cantidad=2')
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/eventos/1'))
-  })
-
-  it('my reservations also show the one being paid', async () => {
-    session(buyer)
-    anEvent()
-    server.use(http.get('*/api/reservations', () => HttpResponse.json([{ ...heldReservation, status: 'PAYING', expiresAt: null }])))
-
-    renderApp('/reservas')
-
-    expect(await screen.findByRole('article', { name: 'Noches de Cámara' })).toHaveTextContent('Procesando tu pago…')
-    expect(screen.queryByText(/NaN/)).not.toBeInTheDocument()
   })
 })
 

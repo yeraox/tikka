@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router'
 import { useAuth } from '../app/AuthProvider'
 import { useI18n } from '../app/I18nProvider'
 import { Button, ButtonLink } from '../components/Button'
+import { ErrorState } from '../components/StateMessage'
 import { Icon } from '../components/Icon'
 import { homeOf } from '../features/auth/homes'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -50,6 +51,12 @@ export function ForbiddenPage() {
       <ButtonLink to={account ? homeOf(account.role) : '/'}>{t('error.toHome')}</ButtonLink>
     </section>
   )
+}
+
+/** A page that breaks while drawing, or whose code can no longer be downloaded after a new version. */
+export function BrokenPage() {
+  const { t } = useI18n()
+  return <ErrorState message={t('code.GENERIC')} onRetry={() => window.location.reload()} />
 }
 
 export function UnavailableNotice({ onRetry }: { onRetry: () => void }) {

@@ -1,6 +1,7 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { translate, type Lang, type MessageKey } from '../i18n/messages'
 import { errorMessage } from '../lib/errors'
+import { storage } from '../lib/storage'
 import { formatEventDate, formatPrice } from '../lib/format'
 
 interface I18n {
@@ -16,7 +17,7 @@ const I18nContext = createContext<I18n | null>(null)
 const STORAGE_KEY = 'tikka.lang'
 
 function initialLang(): Lang {
-  const saved = localStorage.getItem(STORAGE_KEY)
+  const saved = storage.get(STORAGE_KEY)
   if (saved === 'es' || saved === 'en') return saved
   return 'es'
 }
@@ -29,7 +30,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, [lang])
 
   const setLang = useCallback((next: Lang) => {
-    localStorage.setItem(STORAGE_KEY, next)
+    storage.set(STORAGE_KEY, next)
     setLangState(next)
   }, [])
 

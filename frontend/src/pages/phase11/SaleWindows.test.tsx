@@ -49,10 +49,12 @@ describe('Buyers see when the sale ends (case 39)', () => {
   it('a reservation made before the closing can still be finished', async () => {
     session(buyer)
     anEvent({ saleClosesAt: at(-1) }, {}, { held: 2 })
+    server.use(http.get('*/api/reservations', () => HttpResponse.json([
+      { id: 'r-1', eventId: 1, zoneId: 13, seatIds: [], quantity: 2, expiresAt: at(5), extended: false, status: 'HELD' }])))
 
     renderApp('/eventos/1')
 
-    expect(await screen.findByRole('link', { name: 'Termina tu reserva' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Termina tu compra' })).toBeInTheDocument()
   })
 
   it('the catalogue tells closed, sold out and open apart', async () => {
@@ -80,8 +82,8 @@ describe('Choosing the sale hours', () => {
 
   it.each([
     ['2031-02-01T12:00', '2031-02-01T12:00', 'El cierre tiene que ser después de la apertura.'],
-    ['2031-02-01T12:00', '2031-02-02T00:01', 'La venta puede durar 12 horas como máximo.'],
-    ['2031-03-01T12:00', '2031-03-01T19:01', 'La venta tiene que cerrar al menos 1 hora antes del evento.'],
+    ['2031-02-01T12:00', '2031-02-01T14:01', 'La venta puede durar 2 horas como máximo.'],
+    ['2031-03-01T18:00', '2031-03-01T19:01', 'La venta tiene que cerrar al menos 1 hora antes del evento.'],
   ])('from %s to %s: %s', async (opens, closes, message) => {
     organizing()
     const { user } = renderApp('/organizador/eventos/nuevo')
@@ -127,7 +129,7 @@ describe('Opening the sale again (case 42)', () => {
     fireEvent.change(form.getByLabelText('Nuevo cierre'), { target: { value: '2027-01-20T12:00' } })
     await user.click(form.getByRole('button', { name: 'Abrir otra vez' }))
 
-    expect(await form.findByRole('alert')).toHaveTextContent('La apertura de venta está a menos de 1 hora de otro evento.')
+    expect(await form.findByRole('alert')).toHaveTextContent('La venta coincide con la de otro evento o está a menos de 30 minutos de ella.')
   })
 
   it('once it has closed without sales it says so, and the list leads to it', async () => {

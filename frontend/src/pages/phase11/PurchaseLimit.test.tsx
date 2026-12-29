@@ -1,27 +1,30 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { anEvent, buyer, session } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
+import { server } from '../../test/server'
 
-describe('What the buyer already has (case 13)', () => {
-  it('with all the tickets of the limit, the event says so instead of offering to buy', async () => {
+describe('One purchase per account and event', () => {
+  it('with a single ticket bought, the event says so instead of offering to buy (case 64)', async () => {
     session(buyer)
-    anEvent({}, {}, { bought: 4 })
+    anEvent({}, {}, { bought: 1 })
 
     renderApp('/eventos/1')
 
-    expect(await screen.findByText('Ya tienes tus 4 entradas')).toBeInTheDocument()
+    expect(await screen.findByText('Ya has comprado en este evento')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ver mis entradas' })).toHaveAttribute('href', '/entradas')
     expect(screen.queryByRole('link', { name: 'Comprar entradas' })).not.toBeInTheDocument()
   })
 
-  it('with some bought, only the remaining ones can be chosen', async () => {
+  it.each(['preferencias', 'plazas'])('the address of %s goes back to the event (case 65)', async (page) => {
     session(buyer)
-    anEvent({}, {}, { bought: 3 })
+    anEvent({}, {}, { bought: 1 })
+    server.use(http.get('*/api/events/1/recommendations', () => HttpResponse.json([])))
 
-    renderApp('/eventos/1/preferencias')
+    const { router } = renderApp(`/eventos/1/${page}`)
 
-    expect(await screen.findByText('Te queda 1 entrada de las 4 por persona.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Una entrada más' })).toBeDisabled()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/eventos/1'))
+    expect(await screen.findByText('Ya has comprado en este evento')).toBeInTheDocument()
   })
 })

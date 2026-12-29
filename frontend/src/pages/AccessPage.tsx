@@ -6,6 +6,7 @@ import { useAuth } from '../app/AuthProvider'
 import { useI18n } from '../app/I18nProvider'
 import { Button } from '../components/Button'
 import { Icon } from '../components/Icon'
+import { homeOf, isFor } from '../features/auth/homes'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 const DEMO_ACCOUNTS = ['buyer@tikka.test', 'organizer@tikka.test', 'admin@tikka.test']
@@ -13,13 +14,16 @@ const DEMO_PASSWORD = 'demo-password'
 
 /** Only same-site paths: never send the person to another site after signing in. */
 function safeBack(value: string | null): string | null {
-  return value && value.startsWith('/') && !value.startsWith('//') ? value : null
+  if (!value?.startsWith('/')) return null
+  // Resolved as the browser would: "//site", "/\site" and the like leave this one.
+  const url = URL.parse(value, window.location.origin)
+  return url?.origin === window.location.origin ? url.pathname + url.search + url.hash : null
 }
 
-function homeFor(account: Account): string {
-  if (account.role === 'ORGANIZER') return '/organizador'
-  if (account.role === 'ADMIN') return '/admin'
-  return '/'
+/** Where to go once in: where the person was, unless that part is not for their kind of account. */
+function destination(back: string | null, account: Account): string {
+  const path = safeBack(back)
+  return path && isFor(account.role, new URL(path, window.location.origin).pathname) ? path : homeOf(account.role)
 }
 
 export default function AccessPage() {
@@ -37,14 +41,14 @@ export default function AccessPage() {
     try {
       if (mode === 'register') await register(email.trim(), password)
       const account = await signIn(email.trim(), password)
-      navigate(safeBack(params.get('volver')) ?? homeFor(account), { replace: true, state: { entering: true } })
+      navigate(destination(params.get('volver'), account), { replace: true, state: { entering: true } })
       return null
     } catch (e) {
       return e instanceof ApiError ? errorText(e.code) : errorText(undefined)
     }
   }, null)
 
-  if (signedIn) return <Navigate to={safeBack(params.get('volver')) ?? homeFor(signedIn)} replace state={{ entering: true }} />
+  if (signedIn) return <Navigate to={destination(params.get('volver'), signedIn)} replace state={{ entering: true }} />
 
   return (
     <section className="page page--narrow">

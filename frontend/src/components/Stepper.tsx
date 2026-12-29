@@ -7,7 +7,7 @@ export function Stepper({ label, value, min, max, onChange, lessLabel, moreLabel
   lessLabel: string; moreLabel: string; hint?: string
 }) {
   const id = useId()
-  const clamp = (n: number) => Math.min(max, Math.max(min, n))
+  const clamp = (n: number) => Math.min(max, Math.max(min, Math.floor(n)))
   return (
     <div className="stepper">
       <label htmlFor={id} className="stepper__label">{label}</label>

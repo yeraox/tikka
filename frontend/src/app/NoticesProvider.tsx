@@ -12,6 +12,8 @@ interface Notices {
   notices: Notice[]
   notify: (notice: Omit<Notice, 'id'>) => void
   dismiss: (id: number) => void
+  /** They are personal: they go with the person who signs out. */
+  clear: () => void
 }
 
 const NoticesContext = createContext<Notices | null>(null)
@@ -22,11 +24,12 @@ export function NoticesProvider({ children }: { children: ReactNode }) {
   const [notices, setNotices] = useState<Notice[]>([])
 
   const dismiss = useCallback((id: number) => setNotices((list) => list.filter((n) => n.id !== id)), [])
+  const clear = useCallback(() => setNotices([]), [])
   const notify = useCallback((notice: Omit<Notice, 'id'>) => {
     setNotices((list) => [...list.slice(-2), { ...notice, id: nextId++ }])
   }, [])
 
-  const value = useMemo(() => ({ notices, notify, dismiss }), [notices, notify, dismiss])
+  const value = useMemo(() => ({ notices, notify, dismiss, clear }), [notices, notify, dismiss, clear])
   return <NoticesContext value={value}>{children}</NoticesContext>
 }
 

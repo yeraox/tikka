@@ -323,14 +323,7 @@ a.event-card:hover .event-card__cover img { scale: 1.04; }
 }
 @keyframes pop { from { scale: 0.6; opacity: 0; } }
 
-/* ---------- My reservations and tickets ---------- */
-
-.reservation-card { display: grid; gap: var(--s2); }
-.reservation-card__what { display: flex; align-items: center; gap: var(--s2); }
-.reservation-card__timer { display: flex; align-items: center; gap: var(--s3); }
-.reservation-card__timer .fader { flex: 1; }
-.reservation-card__timer .figure { font-size: 1.125rem; }
-.reservation-card .btn { justify-self: start; margin-top: var(--s2); }
+/* ---------- My tickets ---------- */
 
 .ticket-section { display: grid; gap: var(--s4); }
 .ticket-section + .ticket-section { margin-top: var(--s6, 2rem); }

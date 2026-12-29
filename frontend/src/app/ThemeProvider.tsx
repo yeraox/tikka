@@ -1,4 +1,5 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { storage } from '../lib/storage'
 
 export type ThemeChoice = 'light' | 'dark' | 'system'
 
@@ -11,7 +12,7 @@ const ThemeContext = createContext<Theme | null>(null)
 const STORAGE_KEY = 'tikka.theme'
 
 function initialChoice(): ThemeChoice {
-  const saved = localStorage.getItem(STORAGE_KEY)
+  const saved = storage.get(STORAGE_KEY)
   return saved === 'light' || saved === 'dark' ? saved : 'system'
 }
 
@@ -26,8 +27,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [choice])
 
   const setChoice = useCallback((next: ThemeChoice) => {
-    if (next === 'system') localStorage.removeItem(STORAGE_KEY)
-    else localStorage.setItem(STORAGE_KEY, next)
+    storage.set(STORAGE_KEY, next === 'system' ? null : next)
     setChoiceState(next)
   }, [])
 

@@ -4,6 +4,12 @@ import type { MessageKey } from '../../i18n/messages'
 
 export const homeOf = (role: Role) => (role === 'ORGANIZER' ? '/organizador' : role === 'ADMIN' ? '/admin' : '/')
 
+/** Whether a page is of the part of the site that a role uses. */
+export const isFor = (role: Role, path: string) => {
+  const area = /^\/organizador(\/|$)/.test(path) ? 'ORGANIZER' : /^\/admin(\/|$)/.test(path) ? 'ADMIN' : 'BUYER'
+  return area === role
+}
+
 export interface NavItem {
   to: string
   label: MessageKey
@@ -27,7 +33,6 @@ export function navOf(account: Account | null): NavItem[] {
     case 'BUYER':
       return [
         { to: '/', label: 'nav.events', icon: 'grid', end: true },
-        { to: '/reservas', label: 'nav.reservations', icon: 'hourglass' },
         { to: '/entradas', label: 'nav.tickets', icon: 'ticket' },
       ]
     default:

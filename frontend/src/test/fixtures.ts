@@ -70,7 +70,7 @@ export function anEvent(
     http.post(`*/api/events/${detail.id}/checkout`, () =>
       HttpResponse.json({ eventId: detail.id, expiresAt: at(9.5), extended: false })),
     http.get(`*/api/me/events/${detail.id}/purchase`, () =>
-      HttpResponse.json({ purchaseLimit: limit, bought, held, remaining: Math.max(0, limit - bought - held) })),
+      HttpResponse.json({ purchaseLimit: limit, bought, held, remaining: bought > 0 ? 0 : Math.max(0, limit - held) })),
   )
   return detail
 }
@@ -88,5 +88,5 @@ export function catalogList(cards: ReturnType<typeof card>[]) {
 }
 
 export function seat(id: number, row: string, number: number, status = 'FREE', extra: Record<string, unknown> = {}) {
-  return { id, row, number, x: number, y: row.charCodeAt(0) - 64, accessible: false, companionSeatId: null, status, ...extra }
+  return { id, row, number, x: number, y: row.charCodeAt(0) - 64, accessible: false, companionSeatId: null, block: 1, status, ...extra }
 }

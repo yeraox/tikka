@@ -1,6 +1,6 @@
 import { api } from './client'
 import type {
-  Account, Availability, Checkout, EventCard, EventDetail, EventRequest, Granted, ManagedEvent, Order, Purchase, Recommendation,
+  Account, Checkout, EventCard, EventDetail, EventRequest, Granted, ManagedEvent, Order, Purchase, Recommendation,
   Reservation, ReservationRequest, ReviewDetail, ReviewSummary, Seat, Ticket, Venue, ZoneAvailability,
 } from './types'
 
@@ -16,8 +16,6 @@ export const catalog = {
   eventAvailability: (eventId: number | string, signal?: AbortSignal) =>
     api.get<ZoneAvailability[]>(`/api/events/${eventId}/availability`, signal),
   event: (id: number | string, signal?: AbortSignal) => api.get<EventDetail>(`/api/events/${id}`, signal),
-  availability: (eventId: number | string, zoneId: number, signal?: AbortSignal) =>
-    api.get<Availability>(`/api/events/${eventId}/zones/${zoneId}/availability`, signal),
   seats: (eventId: number | string, zoneId: number, signal?: AbortSignal) =>
     api.get<Seat[]>(`/api/events/${eventId}/zones/${zoneId}/seats`, signal),
   recommendations: (eventId: number | string, params: { quantity: number; budget?: number; accessible?: boolean }, signal?: AbortSignal) => {

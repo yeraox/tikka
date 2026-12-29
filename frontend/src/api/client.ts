@@ -34,6 +34,16 @@ function csrfToken(): string | undefined {
     ?.slice('XSRF-TOKEN='.length)
 }
 
+/** What a proxy answers in place of the API is a web page, not JSON. */
+function parse(text: string): unknown {
+  if (!text) return undefined
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
 async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
@@ -42,6 +52,7 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
     if (token) headers['X-XSRF-TOKEN'] = decodeURIComponent(token)
   }
   let response: Response
+  let text = ''
   try {
     response = await fetch(new URL(path, window.location.origin), {
       method,
@@ -50,19 +61,21 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
       body: body === undefined ? undefined : JSON.stringify(body),
       signal,
     })
+    // The connection can also be lost half-way through the answer.
+    if (response.status !== 204) text = await response.text()
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     throw new ApiError(0, 'NETWORK')
   }
   learnServerTime(response.headers.get('Date'))
   if (response.status === 204) return undefined as T
-  const text = await response.text()
-  const data: unknown = text ? JSON.parse(text) : undefined
+  const data = parse(text)
   if (!response.ok) {
     const problem = (data ?? {}) as { code?: string; detail?: string }
     if (response.status === 401) unauthorizedListeners.forEach((listener) => listener())
     throw new ApiError(response.status, problem.code ?? 'GENERIC', problem.detail, problem as Record<string, unknown>)
   }
+  if (text && data === undefined) throw new ApiError(response.status, 'GENERIC')
   return data as T
 }
 

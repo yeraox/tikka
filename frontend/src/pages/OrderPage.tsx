@@ -52,7 +52,7 @@ export default function OrderPage() {
         <h1 className="h2" role="status">{t('order.processing')}</h1>
         <p className="muted">{t('order.safe')}</p>
         <p className="card chip--static">{price(order.amount)}</p>
-        <ButtonLink to="/reservas" variant="quiet">{t('order.later')}</ButtonLink>
+        <ButtonLink to="/" variant="quiet">{t('order.later')}</ButtonLink>
       </section>
     )
   }

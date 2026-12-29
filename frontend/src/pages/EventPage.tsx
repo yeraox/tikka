@@ -17,14 +17,15 @@ import { availabilityLevel, priceBands, toneOf, zoneGroups } from '../lib/zones'
 import { NotFoundPage } from './ErrorPages'
 
 async function loadEvent(id: string, buyer: boolean, signal: AbortSignal) {
-  const [event, zones, purchase] = await Promise.all([
+  const [event, zones, purchase, reservations] = await Promise.all([
     catalog.event(id, signal),
     catalog.eventAvailability(id, signal),
     buyer ? booking.purchase(id, signal) : Promise.resolve(null),
+    buyer ? booking.mine(signal) : Promise.resolve([]),
   ])
   const byZone = new Map(zones.map((z) => [z.zoneId, z]))
   const availability: Availability[] = event.zones.map((z) => byZone.get(z.id) ?? { capacity: 0, available: 0 })
-  return { event, availability, purchase }
+  return { event, availability, purchase, unfinished: reservations.find((r) => r.eventId === event.id) }
 }
 
 type Sale = 'notYet' | 'open' | 'closed'
@@ -95,14 +96,13 @@ export default function EventPage() {
   const query = useQuery((signal) => loadEvent(eventId, buyer, signal), [eventId, buyer])
   useDocumentTitle(query.data?.event.name)
 
-  if (query.status === 'error' && query.error.status === 404) return <NotFoundPage />
+  if (query.status === 'error' && [400, 404].includes(query.error.status)) return <NotFoundPage />
   if (query.status === 'error') return <ErrorState message={errorText(query.error.code)} onRetry={query.reload} />
   if (!query.data) return <Loading />
 
-  const { event, availability, purchase } = query.data
-  const haveAll = purchase !== null && purchase.bought >= purchase.purchaseLimit
-  // One reservation per event at a time, even with tickets left to buy.
-  const holding = purchase !== null && purchase.held > 0
+  const { event, availability, purchase, unfinished } = query.data
+  // One purchase per account and event, whatever the number of tickets.
+  const bought = !unfinished && purchase !== null && purchase.bought > 0
   const sale: Sale = Date.parse(event.saleClosesAt) <= now ? 'closed' : opensIn(event.saleOpensAt, now).open ? 'open' : 'notYet'
   const open = sale === 'open'
   const soldOut = availability.every((a) => a.available === 0)
@@ -127,17 +127,19 @@ export default function EventPage() {
         {sale === 'notYet' && <OpeningCountdown saleOpensAt={event.saleOpensAt} now={now} />}
         <div className="event__buy">
             <p className="muted">{t('event.fromFinal', { price: price(minPrice) })}</p>
-            {haveAll && !holding && (
+            {bought && (
               <>
-                <p className="callout callout--ok"><Icon name="check" size={18} />{t('event.haveAll', { limit: purchase.purchaseLimit })}</p>
+                <p className="callout callout--ok"><Icon name="check" size={18} />{t('event.bought')}</p>
                 <ButtonLink to="/entradas" block variant="secondary">{t('order.seeTickets')}</ButtonLink>
               </>
             )}
-            {holding && <ButtonLink to="/reservas" block>{t('event.holding')}</ButtonLink>}
-            {open && !soldOut && !haveAll && !holding && <ButtonLink to={buyTo} state={{ entering: true }} block>{t('event.buy')}</ButtonLink>}
-            {open && soldOut && <Button block disabled>{t('catalog.soldOut')}</Button>}
+            {unfinished && (
+              <ButtonLink to={`/reservas/${unfinished.id}`} block>{t(unfinished.status === 'PAYING' ? 'unfinished.see' : 'unfinished.finish')}</ButtonLink>
+            )}
+            {open && !soldOut && !bought && !unfinished && <ButtonLink to={buyTo} state={{ entering: true }} block>{t('event.buy')}</ButtonLink>}
+            {open && soldOut && !bought && !unfinished && <Button block disabled>{t('catalog.soldOut')}</Button>}
             {open && !soldOut && <p className="muted">{t('event.openUntil', { date: date(event.saleClosesAt) })}</p>}
-            {sale === 'closed' && !holding && <Button variant="secondary" block disabled>{t('event.closed')}</Button>}
+            {sale === 'closed' && !unfinished && <Button variant="secondary" block disabled>{t('event.closed')}</Button>}
             {sale === 'notYet' && <Button variant="secondary" block disabled>{t('event.availableAt', { date: date(event.saleOpensAt) })}</Button>}
         </div>
       </div>

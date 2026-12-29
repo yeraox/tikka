@@ -1,17 +1,19 @@
-import { useState, type ReactNode } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useRef, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { organizer } from '../../api/endpoints'
 import { CATEGORIES, type ManagedEvent, type Venue } from '../../api/types'
 import { useI18n } from '../../app/I18nProvider'
 import { BackLink } from '../../components/BackLink'
 import { Button } from '../../components/Button'
+import { Dialog } from '../../components/Dialog'
 import { Icon } from '../../components/Icon'
 import { ErrorState, Loading } from '../../components/StateMessage'
 import { draftOf, emptyDraft, requestOf, validate, type DraftErrors, type EventDraft } from '../../features/manage/eventForm'
 import { ReopenSale, canReopen } from '../../features/manage/ReopenSale'
 import { ManageShell, StatusTag } from '../../features/manage/ManageShell'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { useUnsavedChanges } from '../../hooks/useUnsavedChanges'
 import { useQuery } from '../../hooks/useQuery'
 import type { MessageKey } from '../../i18n/messages'
 import { standOf } from '../../lib/zones'
@@ -51,9 +53,14 @@ function EventForm({ venues, event }: { venues: Venue[]; event?: ManagedEvent })
   const navigate = useNavigate()
   const [current, setCurrent] = useState(event)
   const [draft, setDraft] = useState<EventDraft>(() => (event ? draftOf(event) : emptyDraft()))
+  // What is stored, to know whether there is something to lose on leaving.
+  const stored = useRef(JSON.stringify(draft))
+  const leaving = useUnsavedChanges(() => JSON.stringify(draft) !== stored.current)
   const [errors, setErrors] = useState<DraftErrors>({})
-  const [status, setStatus] = useState<string | null>(null)
-  const [failure, setFailure] = useState<string | null>(null)
+  // What happened while the event was being created, on the page of the event that it became.
+  const said = useLocation().state as { status?: string; failure?: string } | null
+  const [status, setStatus] = useState<string | null>(said?.status ?? null)
+  const [failure, setFailure] = useState<string | null>(said?.failure ?? null)
   const [reopened, setReopened] = useState(false)
   const [busy, setBusy] = useState(false)
   const [standPrices, setStandPrices] = useState<Record<string, string>>({})
@@ -73,9 +80,10 @@ function EventForm({ venues, event }: { venues: Venue[]; event?: ManagedEvent })
     const found = validate(draft, venue)
     setErrors(found)
     if (Object.keys(found).length > 0 || !venue) return null
-    const body = requestOf(draft, venue)
+    const body = requestOf(draft, venue, current)
     const saved = current ? await organizer.update(current.id, body) : await organizer.create(body)
     setCurrent(saved)
+    stored.current = JSON.stringify(draft)
     return saved
   }
 
@@ -104,9 +112,15 @@ function EventForm({ venues, event }: { venues: Venue[]; event?: ManagedEvent })
     const wasNew = !current
     const saved = await save()
     if (!saved) return
-    setCurrent(await organizer.submit(saved.id))
-    setStatus(t('org.submitted'))
-    if (wasNew) navigate(`/organizador/eventos/${saved.id}`, { replace: true })
+    // The event page asks for the saved event again and says how it went.
+    const result = await organizer.submit(saved.id).then(
+      (sent) => { setCurrent(sent); return { status: t('org.submitted') } },
+      (e: unknown) => {
+        if (!wasNew) throw e
+        return { failure: errorText(e instanceof ApiError ? e.code : undefined) }
+      })
+    if (wasNew) navigate(`/organizador/eventos/${saved.id}`, { replace: true, state: result })
+    else setStatus(t('org.submitted'))
   })
 
   const canSubmit = !current || current.status === 'DRAFT' || current.status === 'REJECTED'
@@ -150,7 +164,7 @@ function EventForm({ venues, event }: { venues: Venue[]; event?: ManagedEvent })
         <p className="callout callout--error"><Icon name="info" size={18} />{t('org.reason', { reason: current.rejectionReason })}</p>
       )}
       {current && canReopen(current, now) && (
-        <ReopenSale event={current} onReopened={(event) => { setCurrent(event); setDraft(draftOf(event)); setReopened(true) }} />
+        <ReopenSale event={current} onReopened={(event) => { setCurrent(event); setDraft(draftOf(event)); stored.current = JSON.stringify(draftOf(event)); setReopened(true) }} />
       )}
       {reopened && <p className="callout callout--ok" role="status"><Icon name="check" size={18} />{t('org.reopened')}</p>}
     <form className="org-form" noValidate onSubmit={(e) => { e.preventDefault(); onSave() }}>
@@ -223,6 +237,16 @@ function EventForm({ venues, event }: { venues: Venue[]; event?: ManagedEvent })
         </div>
       )}
     </form>
+      <Dialog open={leaving.state === 'blocked'} title={t('org.leaveTitle')} onClose={() => leaving.reset?.()}
+        actions={
+          <>
+            <Button autoFocus onClick={() => leaving.reset?.()}>{t('org.leaveStay')}</Button>
+            <Button variant="danger" onClick={() => leaving.proceed?.()}>{t('org.leaveGo')}</Button>
+          </>
+        }
+      >
+        <p className="muted">{t('org.leaveText')}</p>
+      </Dialog>
     </div>
   )
 }

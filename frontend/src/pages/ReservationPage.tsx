@@ -39,7 +39,15 @@ export default function ReservationPage() {
 
   if (query.status === 'error') {
     return query.error.status === 404
-      ? <ErrorState message={t('res.gone')} />
+      ? (
+        <>
+          <ErrorState message={t('res.gone')} />
+          <div className="stack stack--narrow">
+            <ButtonLink to="/entradas" block>{t('order.seeTickets')}</ButtonLink>
+            <ButtonLink to="/" variant="quiet" block>{t('order.toCatalog')}</ButtonLink>
+          </div>
+        </>
+      )
       : <ErrorState message={errorText(query.error.code)} onRetry={query.reload} />
   }
   if (!query.data) return <Loading />
@@ -80,8 +88,15 @@ export default function ReservationPage() {
     navigate(`/eventos/${event.id}/plazas`, { replace: true })
   })
   const pay = () => run(async () => {
-    const order = await orders.pay(reservation.id, card)
-    navigate(`/pedidos/${order.id}`)
+    if (busy) return
+    try {
+      const order = await orders.pay(reservation.id, card)
+      navigate(`/pedidos/${order.id}`)
+    } catch (e) {
+      // The payment may have gone through even if its answer never came: the reservation knows how it is.
+      if (!(e instanceof ApiError) || e.status === 0 || e.status >= 500 || e.code === 'PAYMENT_IN_PROGRESS' || e.status === 404) query.reload()
+      throw e
+    }
   })
 
   if (left.done) {
@@ -97,7 +112,7 @@ export default function ReservationPage() {
 
   return (
     <section className="page page--narrow reservation">
-      <BackLink to="/reservas" />
+      <BackLink to={`/eventos/${event.id}`} />
       <h1 className="page__title">{t('res.title')}</h1>
 
       {declined && (

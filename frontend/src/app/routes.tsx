@@ -1,18 +1,18 @@
 import { lazy } from 'react'
-import type { RouteObject } from 'react-router'
+import { Navigate, type RouteObject } from 'react-router'
 import { Layout } from '../components/Layout'
 import { ForBuyers } from '../features/auth/ForBuyers'
 import { RequireAuth } from '../features/auth/RequireAuth'
-import { NotFoundPage } from '../pages/ErrorPages'
+import { BrokenPage, NotFoundPage } from '../pages/ErrorPages'
 
 const CatalogPage = lazy(() => import('../pages/CatalogPage'))
 const EventPage = lazy(() => import('../pages/EventPage'))
 const AccessPage = lazy(() => import('../pages/AccessPage'))
+const SignOutPage = lazy(() => import('../pages/SignOutPage'))
 const PreferencesPage = lazy(() => import('../pages/PreferencesPage'))
 const SeatsPage = lazy(() => import('../pages/SeatsPage'))
 const ReservationPage = lazy(() => import('../pages/ReservationPage'))
 const OrderPage = lazy(() => import('../pages/OrderPage'))
-const MyReservationsPage = lazy(() => import('../pages/MyReservationsPage'))
 const TicketsPage = lazy(() => import('../pages/TicketsPage'))
 const TicketDetailPage = lazy(() => import('../pages/TicketDetailPage'))
 const OrganizerEventsPage = lazy(() => import('../pages/organizer/OrganizerEventsPage'))
@@ -24,7 +24,11 @@ const OrganizersPage = lazy(() => import('../pages/admin/OrganizersPage'))
 export const routes: RouteObject[] = [
   {
     element: <Layout />,
-    children: [
+    errorElement: <BrokenPage />,
+    children: [{
+      // Inside the layout, so the menu is still there to go somewhere else.
+      errorElement: <BrokenPage />,
+      children: [
       {
         element: <ForBuyers />,
         children: [
@@ -33,12 +37,13 @@ export const routes: RouteObject[] = [
         ],
       },
       { path: 'acceso', element: <AccessPage /> },
+      { path: 'salir', element: <SignOutPage /> },
       {
         element: <RequireAuth roles={['BUYER']} />,
         children: [
           { path: 'eventos/:eventId/preferencias', element: <PreferencesPage /> },
           { path: 'eventos/:eventId/plazas', element: <SeatsPage /> },
-          { path: 'reservas', element: <MyReservationsPage /> },
+          { path: 'reservas', element: <Navigate to="/" replace /> },
           { path: 'reservas/:reservationId', element: <ReservationPage /> },
           { path: 'pedidos/:orderId', element: <OrderPage /> },
           { path: 'entradas', element: <TicketsPage /> },
@@ -61,6 +66,7 @@ export const routes: RouteObject[] = [
         ],
       },
       { path: '*', element: <NotFoundPage /> },
-    ],
+      ],
+    }],
   },
 ]

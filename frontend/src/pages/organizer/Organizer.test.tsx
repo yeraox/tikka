@@ -60,7 +60,7 @@ describe('Organizer (case 16)', () => {
     await user.selectOptions(screen.getByLabelText('Categoría'), 'MUSIC')
     fireEvent.change(screen.getByLabelText('Fecha y hora'), { target: { value: '2027-03-01T20:00' } })
     fireEvent.change(screen.getByLabelText('Apertura de venta'), { target: { value: '2027-02-01T12:00' } })
-    fireEvent.change(screen.getByLabelText('Cierre de venta'), { target: { value: '2027-02-01T20:00' } })
+    fireEvent.change(screen.getByLabelText('Cierre de venta'), { target: { value: '2027-02-01T14:00' } })
     await user.click(await screen.findByRole('checkbox', { name: 'Platea' }))
     await user.type(screen.getByLabelText('Precio de Platea (€)'), '58')
     await user.click(screen.getByRole('button', { name: 'Guardar borrador' }))
@@ -69,7 +69,7 @@ describe('Organizer (case 16)', () => {
     expect(body).toEqual({
       venueId: 5, name: 'Noches de Cámara', category: 'MUSIC', purchaseLimit: 4,
       startsAt: new Date('2027-03-01T20:00').toISOString(), saleOpensAt: new Date('2027-02-01T12:00').toISOString(),
-      saleClosesAt: new Date('2027-02-01T20:00').toISOString(),
+      saleClosesAt: new Date('2027-02-01T14:00').toISOString(),
       zones: [{ zoneId: 11, price: '58.00', capacity: null }],
     })
   })
@@ -150,7 +150,7 @@ describe('Organizer (case 16)', () => {
     await user.selectOptions(screen.getByLabelText('Recinto'), '5')
     fireEvent.change(screen.getByLabelText('Fecha y hora'), { target: { value: '2027-03-01T20:00' } })
     fireEvent.change(screen.getByLabelText('Apertura de venta'), { target: { value: '2027-02-01T12:00' } })
-    fireEvent.change(screen.getByLabelText('Cierre de venta'), { target: { value: '2027-02-01T20:00' } })
+    fireEvent.change(screen.getByLabelText('Cierre de venta'), { target: { value: '2027-02-01T14:00' } })
     await user.click(await screen.findByRole('checkbox', { name: 'Platea' }))
     await user.type(screen.getByLabelText('Precio de Platea (€)'), '58')
     await user.click(screen.getByRole('button', { name: 'Enviar a revisión' }))

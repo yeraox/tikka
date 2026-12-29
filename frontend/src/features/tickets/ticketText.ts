@@ -33,13 +33,15 @@ export function groupByOrder(tickets: Ticket[]): { orderId: string; tickets: Tic
   return [...groups].map(([orderId, list]) => ({ orderId, tickets: list }))
 }
 
-/** One line for a purchase: "2 entradas · fila F · asientos 12–13", or the place itself for one ticket. */
+/** One line for a purchase: "2 entradas · Platea · fila F · asientos 12–13", or the place itself for one ticket. */
 export function purchaseSummary(tickets: Ticket[], t: T): string {
   if (tickets.length === 1) return ticketPlace(tickets[0], t)
+  // One reservation is always of one zone.
+  const zone = tickets[0].zoneName
   const rows = new Set(tickets.map((x) => x.row))
   const [row] = rows
   if (rows.size === 1 && row !== null && tickets.every((x) => x.number !== null)) {
-    return t('tickets.group', { count: tickets.length, row, seats: seatNumbers(tickets.map((x) => x.number as number)) })
+    return t('tickets.group', { count: tickets.length, zone, row, seats: seatNumbers(tickets.map((x) => x.number as number)) })
   }
-  return t('tickets.groupPlaces', { count: tickets.length, zone: [...new Set(tickets.map((x) => x.zoneName))].join(', ') })
+  return t('tickets.groupPlaces', { count: tickets.length, zone })
 }

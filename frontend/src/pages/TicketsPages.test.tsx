@@ -1,38 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { anEvent, at, buyer, session } from '../test/fixtures'
+import { buyer, session } from '../test/fixtures'
 import { renderApp } from '../test/render'
 import { server } from '../test/server'
 
 const ticket = (code: string, eventId: number, eventName: string, row: string | null, number: number | null, zoneName = 'Platea') =>
   ({ code, orderId: 'o-1', eventId, eventName, startsAt: '2027-02-13T20:00:00Z', zoneName, row, number })
 
-describe('My reservations, my tickets and ticket detail (case 14)', () => {
-  it('lists the active reservations, each with its way back', async () => {
-    session(buyer)
-    anEvent()
-    anEvent({ id: 2, name: 'Gala de Danza' })
-    server.use(http.get('*/api/reservations', () => HttpResponse.json([
-      { id: 'r-1', eventId: 1, zoneId: 13, seatIds: [], quantity: 2, expiresAt: at(7), extended: false, status: 'HELD' },
-      { id: 'r-2', eventId: 2, zoneId: 13, seatIds: [], quantity: 1, expiresAt: at(3), extended: false, status: 'HELD' },
-    ])))
-
-    renderApp('/reservas')
-
-    const first = await screen.findByRole('article', { name: /Noches de Cámara/ })
-    expect(within(first).getByRole('link', { name: 'Continuar' })).toHaveAttribute('href', '/reservas/r-1')
-    expect(await screen.findByRole('article', { name: /Gala de Danza/ })).toBeInTheDocument()
-  })
-
-  it('says when there are no active reservations', async () => {
-    session(buyer)
-
-    renderApp('/reservas')
-
-    expect(await screen.findByText('No tienes reservas activas.')).toBeInTheDocument()
-  })
-
+describe('My tickets and ticket detail (case 14)', () => {
   it('with no tickets offers a way back to the catalogue', async () => {
     session(buyer)
     server.use(http.get('*/api/tickets', () => HttpResponse.json([])))

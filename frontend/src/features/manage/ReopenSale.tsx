@@ -5,6 +5,7 @@ import type { ManagedEvent } from '../../api/types'
 import { useI18n } from '../../app/I18nProvider'
 import { Button } from '../../components/Button'
 import { Icon } from '../../components/Icon'
+import { fromVenueInput, toVenueInput } from '../../lib/venueTime'
 import { closingProblem } from './eventForm'
 
 /** Whether what is left of an event can go on sale again: approved, its last sale over and places left. */
@@ -22,7 +23,7 @@ export function ReopenSale({ event, onReopened }: { event: ManagedEvent; onReope
   const [busy, setBusy] = useState(false)
 
   const reopen = async () => {
-    const problem = opens ? closingProblem(opens, closes, event.startsAt) : 'org.required'
+    const problem = opens ? closingProblem(opens, closes, toVenueInput(event.startsAt)) : 'org.required'
     if (problem) {
       setFailure(t(problem))
       return
@@ -30,7 +31,7 @@ export function ReopenSale({ event, onReopened }: { event: ManagedEvent; onReope
     setBusy(true)
     setFailure(null)
     try {
-      onReopened(await organizer.reopen(event.id, new Date(opens).toISOString(), new Date(closes).toISOString()))
+      onReopened(await organizer.reopen(event.id, fromVenueInput(opens), fromVenueInput(closes)))
     } catch (e) {
       setFailure(errorText(e instanceof ApiError ? e.code : undefined))
       setBusy(false)

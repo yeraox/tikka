@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { catalog, booking } from '../api/endpoints'
-import type { Recommendation, ReservationRequest, Seat, Zone } from '../api/types'
+import type { Availability, Recommendation, ReservationRequest, Seat, Zone } from '../api/types'
 import { useI18n } from '../app/I18nProvider'
 import { BackLink } from '../components/BackLink'
 import { Button } from '../components/Button'
@@ -18,6 +18,8 @@ import { useQuery } from '../hooks/useQuery'
 import { availabilityLevel } from '../lib/zones'
 import { UnavailableNotice } from './ErrorPages'
 
+const ALREADY_BUYING = ['ALREADY_RESERVED_IN_EVENT', 'ALREADY_PURCHASED_IN_EVENT', 'TOO_MANY_ACTIVE_RESERVATIONS']
+
 interface Choice {
   quantity: number
   budget?: number
@@ -26,8 +28,11 @@ interface Choice {
 
 function useChoice(): Choice {
   const [params] = useSearchParams()
-  const quantity = Math.max(1, Number(params.get('cantidad')) || 2)
-  const budget = Number(params.get('presupuesto')) || undefined
+  // The address can be written by hand: whole tickets, and a budget only if it is an amount.
+  const tickets = Math.floor(Number(params.get('cantidad')))
+  const quantity = Number.isFinite(tickets) && tickets !== 0 ? Math.max(1, tickets) : 2
+  const amount = Number(params.get('presupuesto'))
+  const budget = Number.isFinite(amount) && amount > 0 ? amount : undefined
   return { quantity, budget, accessible: params.get('accesible') === '1' }
 }
 
@@ -38,11 +43,9 @@ function seatNumbers(numbers: number[]): string {
   return consecutive && sorted.length > 1 ? `${sorted[0]}–${sorted.at(-1)}` : sorted.join(', ')
 }
 
-function GeneralZone({ eventId, zone }: { eventId: string; zone: Zone }) {
+function GeneralZone({ zone, left }: { zone: Zone; left: Availability }) {
   const { t } = useI18n()
-  const availability = useQuery((signal) => catalog.availability(eventId, zone.id, signal), [eventId, zone.id])
-  if (!availability.data) return <Loading />
-  const { available, capacity } = availability.data
+  const { available, capacity } = left
   const level = availabilityLevel(available, capacity)
   return (
     <div className="general-zone">
@@ -87,11 +90,14 @@ export default function SeatsPage() {
   const seated = zone?.type === 'SEATED'
 
   const seatsQuery = useQuery(
-    (signal) => (seated ? catalog.seats(eventId, zoneId, signal) : Promise.resolve([] as Seat[])),
+    async (signal) => ({ zoneId, seats: seated ? await catalog.seats(eventId, zoneId, signal) : [] as Seat[] }),
     [eventId, zoneId, seated],
   )
+  // What was loaded for the zone seen before does not count.
+  const loaded = seatsQuery.data?.zoneId === zoneId ? seatsQuery.data.seats : undefined
   const [selected, setSelected] = useState<number[]>([])
-  const [declared, setDeclared] = useState(false)
+  /** The seats the declaration was made for: with others it has to be made again. */
+  const [declaredFor, setDeclaredFor] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [unavailable, setUnavailable] = useState(false)
@@ -116,9 +122,10 @@ export default function SeatsPage() {
     seats: (change) => {
       refreshPlan()
       if (change.status !== 'FREE' && recommendation?.seats.some((s) => change.seatIds.includes(s.id))) recQuery.reload()
-      if (change.zoneId !== zoneId || !seatsQuery.data) return
+      if (change.zoneId !== zoneId) return
       const ids = new Set(change.seatIds)
-      seatsQuery.setData(seatsQuery.data.map((s) => (ids.has(s.id) ? { ...s, status: change.status } : s)))
+      seatsQuery.change((data) => (data.zoneId === zoneId
+        ? { zoneId, seats: data.seats.map((s) => (ids.has(s.id) ? { ...s, status: change.status } : s)) } : data))
       if (change.status !== 'FREE') setSelected((list) => list.filter((id) => !ids.has(id)))
     },
   })
@@ -129,11 +136,15 @@ export default function SeatsPage() {
 
   if (purchase.data && !pending && (purchase.data.held > 0 || purchase.data.remaining === 0)) return <Navigate to={`/eventos/${eventId}`} replace />
 
-  const seats = seatsQuery.data ?? []
+  const seats = loaded ?? []
+  const left = plan.data?.find((z) => z.zoneId === zoneId)
   const chosenSeats = seats.filter((s) => selected.includes(s.id))
   const needsDeclaration = chosenSeats.some((s) => s.accessible)
   const usingMap = selected.length > 0
   const useRecommendation = !usingMap && recommendation !== undefined && (zone === undefined || recommendation.zoneId === zoneId)
+
+  const seatsToDeclare = (useRecommendation ? recommendation.seats.map((s) => s.id) : selected).join()
+  const declared = declaredFor === seatsToDeclare
 
   const toggle = (seat: Seat) => {
     setNotice(null)
@@ -165,6 +176,10 @@ export default function SeatsPage() {
         plan.reload()
       } else if (code === 'CHECKOUT_EXPIRED') {
         notify({ tone: 'warning', title: t('session.over'), text: t('session.overText') })
+        navigate(`/eventos/${eventId}`, { replace: true })
+      } else if (code && ALREADY_BUYING.includes(code)) {
+        // Another tab was faster: the event page knows the way to that purchase.
+        notify({ tone: 'warning', title: errorText(code) })
         navigate(`/eventos/${eventId}`, { replace: true })
       } else if (code === 'RESERVATIONS_UNAVAILABLE') {
         setUnavailable(true)
@@ -255,13 +270,13 @@ export default function SeatsPage() {
                 <p className="zone-head__name">{zone.name} <span className="muted">{price(zone.price)}</span></p>
               </div>
               {seated ? (
-                seatsQuery.data ? (
+                loaded ? (
                   <>
                     <SeatMap zoneName={zone.name} facing={event.venue.type === 'STADIUM' ? t('seats.pitch') : event.venue.type === 'ROUND_ARENA' ? t('plan.floor') : undefined} seats={seats} selected={selected} recommended={recommendedSeats} onToggle={toggle} />
                     <SeatLegend />
                   </>
-                ) : <Loading />
-              ) : <GeneralZone eventId={eventId} zone={zone} />}
+                ) : seatsQuery.status === 'error' ? <ErrorState message={errorText(seatsQuery.error.code)} onRetry={seatsQuery.reload} /> : <Loading />
+              ) : left && <GeneralZone zone={zone} left={left} />}
             </>
           )}
         </div>
@@ -283,13 +298,13 @@ export default function SeatsPage() {
           )}
           {declarationNeeded && (
             <label className="checkbox">
-              <input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} />
+              <input type="checkbox" checked={declared} onChange={(e) => setDeclaredFor(e.target.checked ? seatsToDeclare : null)} />
               <span>{t('seats.declare')}</span>
             </label>
           )}
           {action && (
-            <Button block disabled={!action.ready || pending || !online} onClick={() => reserve(action.request)}>
-              {online ? action.label : t('seats.reconnect')}
+            <Button block disabled={!action.ready || pending} onClick={() => reserve(action.request)}>
+              {action.label}
             </Button>
           )}
           {useRecommendation && recommendedZone && zone?.id !== recommendedZone.id && recommendation.seats.length > 0 && (

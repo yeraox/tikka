@@ -42,7 +42,7 @@ export function PurchaseSession({ eventId }: { eventId: string }) {
     navigate(`/eventos/${eventId}`, { replace: true })
   }, [left?.done, eventId, navigate, notify, t])
 
-  const refused = session.error && (session.error.code === 'SALE_CLOSED' || session.error.code === 'SALE_NOT_OPEN') ? session.error.code : null
+  const refused = session.error && ['SALE_CLOSED', 'SALE_NOT_OPEN', 'ALREADY_PURCHASED_IN_EVENT'].includes(session.error.code) ? session.error.code : null
   useEffect(() => {
     if (!refused) return
     notify({ tone: 'warning', title: errorText(refused) })

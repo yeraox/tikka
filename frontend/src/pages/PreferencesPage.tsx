@@ -30,10 +30,9 @@ export default function PreferencesPage() {
   if (!query.data) return <Loading />
 
   const [event, purchase] = query.data
-  // Nothing left to buy (all bought, or a reservation to finish): the event page says why and what to do.
+  // Already bought, or a purchase to finish: the event page says why and what to do.
   if (purchase.remaining === 0 || purchase.held > 0) return <Navigate to={`/eventos/${event.id}`} replace />
-  const perPerson = event.purchaseLimit ?? DEFAULT_PURCHASE_LIMIT
-  const limit = Math.max(1, Math.min(perPerson, purchase.remaining))
+  const limit = event.purchaseLimit ?? DEFAULT_PURCHASE_LIMIT
   const bands = priceBands(event.zones)
   const prices = event.zones.map((z) => Number(z.price))
   const top = Math.ceil(Math.max(...prices) / 10) * 10 + 20
@@ -56,16 +55,8 @@ export default function PreferencesPage() {
       </header>
       <div className="card form">
         <Stepper label={t('prefs.quantity')} value={count} min={1} max={limit} onChange={setQuantity}
-          lessLabel={t('prefs.less')} moreLabel={t('prefs.more')} hint={purchase.bought > 0 ? undefined : t('prefs.max', { limit })} />
-        {purchase.bought > 0 && (
-          <p className="hint hint--info">
-            <Icon name="ticket" size={16} />
-            {purchase.remaining === 1
-              ? t('prefs.remainingOne', { limit: perPerson })
-              : t('prefs.remaining', { count: purchase.remaining, limit: perPerson })}
-          </p>
-        )}
-        {count >= limit && purchase.bought === 0 && <p className="hint hint--info" role="status"><Icon name="info" size={16} />{t('prefs.limitReached', { limit })}</p>}
+          lessLabel={t('prefs.less')} moreLabel={t('prefs.more')} hint={t('prefs.max', { limit })} />
+        {count >= limit && <p className="hint hint--info" role="status"><Icon name="info" size={16} />{t('prefs.limitReached', { limit })}</p>}
         <div className="field">
           <div className="field__row">
             <label htmlFor="budget" id="budget-label">{t('prefs.budget')}</label>

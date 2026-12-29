@@ -13,7 +13,7 @@ import { Loading } from './StateMessage'
 import { Toasts } from './Toasts'
 
 function AccountMenu() {
-  const { account, signOut } = useAuth()
+  const { account } = useAuth()
   const { t, lang, setLang } = useI18n()
   const { choice, setChoice } = useTheme()
   const navigate = useNavigate()
@@ -73,10 +73,9 @@ function AccountMenu() {
           <button
             type="button"
             className="menu__signout"
-            onClick={async () => {
+            onClick={() => {
               close()
-              await signOut()
-              navigate('/')
+              void navigate('/salir', { state: { signOut: true } })
             }}
           >
             <Icon name="logout" />

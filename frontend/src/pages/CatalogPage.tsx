@@ -16,12 +16,15 @@ import { opensIn } from '../lib/countdown'
 import { coverFor } from '../lib/covers'
 import { dateBlock, formatEventDate, formatTime } from '../lib/format'
 
+/** Without capitals or accents: "jardin" finds "El jardín de las luces". */
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
 function SaleState({ card, now }: { card: Card; now: number }) {
   const { t, lang } = useI18n()
   const until = opensIn(card.saleOpensAt, now)
   if (!until.open) {
     const hours = Number(until.hours)
-    const label = hours >= 24
+    const label = until.days
       ? t('event.opensAt', { date: formatEventDate(card.saleOpensAt, lang) })
       : t('catalog.opensIn', { time: hours > 0 ? `${hours} h ${Number(until.minutes)} min` : `${Number(until.minutes)} min` })
     return <Tag tone="brass" icon="clock">{label}</Tag>
@@ -87,10 +90,10 @@ export default function CatalogPage() {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<Category | null>(null)
   const [venueType, setVenueType] = useState<VenueType | null>(null)
-  const deferred = useDeferredValue(query.trim().toLowerCase())
+  const deferred = useDeferredValue(plain(query.trim()))
 
   const visible = (cards.data ?? []).filter((c) =>
-    (!deferred || c.name.toLowerCase().includes(deferred) || c.venue.name.toLowerCase().includes(deferred))
+    (!deferred || plain(c.name).includes(deferred) || plain(c.venue.name).includes(deferred))
     && (!category || (c.category ?? 'OTHER') === category)
     && (!venueType || c.venue.type === venueType))
   const filtered = deferred !== '' || category !== null || venueType !== null

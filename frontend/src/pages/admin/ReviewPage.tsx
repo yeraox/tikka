@@ -13,7 +13,7 @@ import { useQuery } from '../../hooks/useQuery'
 
 const REASON_MAX = 500
 
-function Detail({ id, onDone }: { id: number; onDone: (message: string) => void }) {
+function Detail({ id, onDone, onStale }: { id: number; onDone: (message: string) => void; onStale: (message: string) => void }) {
   const { t, price, date, error: errorText } = useI18n()
   const query = useQuery((signal) => admin.event(id, signal), [id])
   const [rejecting, setRejecting] = useState(false)
@@ -36,7 +36,10 @@ function Detail({ id, onDone }: { id: number; onDone: (message: string) => void 
         const other = await admin.event(e.extras.conflictingEventId).catch(() => null)
         setFailure(t('admin.conflict', { name: other?.name ?? `#${e.extras.conflictingEventId}` }))
       } else {
-        setFailure(errorText(e instanceof ApiError ? e.code : undefined))
+        const text = errorText(e instanceof ApiError ? e.code : undefined)
+        // Someone else decided first: the queue on screen is old.
+        if (e instanceof ApiError && e.code === 'INVALID_STATE') onStale(text)
+        else setFailure(text)
       }
     } finally {
       setBusy(false)
@@ -78,7 +81,7 @@ function Detail({ id, onDone }: { id: number; onDone: (message: string) => void 
         onClose={() => setRejecting(false)}
         actions={
           <>
-            <Button variant="secondary" onClick={() => setRejecting(false)}>{t('res.keep')}</Button>
+            <Button variant="secondary" onClick={() => setRejecting(false)}>{t('cancel')}</Button>
             <Button variant="danger" disabled={!reason.trim() || busy}
               onClick={() => { setRejecting(false); act(() => admin.reject(event.id, reason.trim()), t('admin.rejected')) }}>
               {t('admin.rejectConfirm')}
@@ -102,9 +105,11 @@ export default function ReviewPage() {
   const queue = useQuery(admin.queue, [])
   const [selected, setSelected] = useState<number | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [stale, setStale] = useState<string | null>(null)
 
-  const done = (text: string) => {
-    setMessage(text)
+  const leave = (message: string | null, stale: string | null) => {
+    setMessage(message)
+    setStale(stale)
     setSelected(null)
     queue.reload()
   }
@@ -113,6 +118,7 @@ export default function ReviewPage() {
     <ManageShell>
       <h1 className="page__title">{t('admin.title')}</h1>
       {message && <p className="callout callout--ok" role="status"><Icon name="check" size={18} />{message}</p>}
+      {stale && <p className="callout callout--error" role="alert"><Icon name="alert" size={18} />{stale}</p>}
       {queue.status === 'error' && <ErrorState message={error(queue.error.code)} onRetry={queue.reload} />}
       {!queue.data && queue.status === 'loading' && <Loading />}
       {queue.data?.length === 0 && <EmptyState icon="review" title={t('admin.empty')} />}
@@ -123,7 +129,7 @@ export default function ReviewPage() {
             <ul className="queue">
               {queue.data.map((event) => (
                 <li key={event.id}>
-                  <button type="button" className="queue__item" aria-current={selected === event.id} onClick={() => { setSelected(event.id); setMessage(null) }}>
+                  <button type="button" className="queue__item" aria-current={selected === event.id} onClick={() => { setSelected(event.id); setMessage(null); setStale(null) }}>
                     <span className="b">{event.name}</span>
                     <span className="muted">{event.venueName} · {date(event.startsAt)}</span>
                     <span className="muted">{event.organizerEmail}</span>
@@ -134,7 +140,7 @@ export default function ReviewPage() {
           </section>
           {selected === null
             ? <p className="muted review-layout__pick">{t('admin.pick')}</p>
-            : <Detail key={selected} id={selected} onDone={done} />}
+            : <Detail key={selected} id={selected} onDone={(text) => leave(text, null)} onStale={(text) => leave(null, text)} />}
         </div>
       )}
     </ManageShell>

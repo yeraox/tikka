@@ -12,7 +12,7 @@ function lookOf(seat: Seat, selected: boolean, recommended: boolean, companionId
 }
 
 /**
- * One zone at a time, by rows, with an aisle in the middle. Every seat is a real button with a full
+ * One zone at a time, by rows, with an aisle wherever the block of the row changes. Every seat is a real button with a full
  * accessible name, so the map works with a keyboard and a screen reader.
  */
 export function SeatMap({ zoneName, seats, selected, recommended = [], facing, onToggle }: {
@@ -28,38 +28,35 @@ export function SeatMap({ zoneName, seats, selected, recommended = [], facing, o
   return (
     <div className="seat-map" role="group" aria-label={t('seats.mapOf', { zone: zoneName })}>
       <div className="seat-map__stage" aria-hidden="true">{facing ?? t('seats.stage')}</div>
-      {[...rows].map(([row, rowSeats]) => {
-        const aisle = Math.ceil(rowSeats.length / 2)
-        return (
-          <div key={row} className="seat-row">
-            <span className="seat-row__label" aria-hidden="true">{row}</span>
-            {rowSeats.map((seat, index) => {
-              const isSelected = selected.includes(seat.id)
-              const isRecommended = recommended.includes(seat.id) && seat.status === 'FREE'
-              const look = lookOf(seat, isSelected, isRecommended, companionIds)
-              const state = [
-                isSelected ? t('state.selected') : seat.status !== 'FREE' ? t('state.taken')
-                  : isRecommended ? t('state.recommended') : t('state.free'),
-                seat.accessible ? t('state.accessible') : companionIds.has(seat.id) ? t('state.companion') : null,
-              ].filter(Boolean).join(', ')
-              return (
-                <button
-                  key={seat.id}
-                  type="button"
-                  className={`seat ${index === aisle ? 'seat--after-aisle' : ''}`}
-                  aria-pressed={isSelected}
-                  disabled={seat.status !== 'FREE' && !isSelected}
-                  aria-label={t('seats.seatName', { zone: zoneName, row: seat.row, number: seat.number, state })}
-                  onClick={() => onToggle(seat)}
-                >
-                  <SeatGlyph look={look} />
-                </button>
-              )
-            })}
-            <span className="seat-row__label" aria-hidden="true">{row}</span>
-          </div>
-        )
-      })}
+      {[...rows].map(([row, rowSeats]) => (
+        <div key={row} className="seat-row">
+          <span className="seat-row__label" aria-hidden="true">{row}</span>
+          {rowSeats.map((seat, index) => {
+            const isSelected = selected.includes(seat.id)
+            const isRecommended = recommended.includes(seat.id) && seat.status === 'FREE'
+            const look = lookOf(seat, isSelected, isRecommended, companionIds)
+            const state = [
+              isSelected ? t('state.selected') : seat.status !== 'FREE' ? t('state.taken')
+                : isRecommended ? t('state.recommended') : t('state.free'),
+              seat.accessible ? t('state.accessible') : companionIds.has(seat.id) ? t('state.companion') : null,
+            ].filter(Boolean).join(', ')
+            return (
+              <button
+                key={seat.id}
+                type="button"
+                className={`seat ${index > 0 && seat.block !== rowSeats[index - 1].block ? 'seat--after-aisle' : ''}`}
+                aria-pressed={isSelected}
+                disabled={seat.status !== 'FREE' && !isSelected}
+                aria-label={t('seats.seatName', { zone: zoneName, row: seat.row, number: seat.number, state })}
+                onClick={() => onToggle(seat)}
+              >
+                <SeatGlyph look={look} />
+              </button>
+            )
+          })}
+          <span className="seat-row__label" aria-hidden="true">{row}</span>
+        </div>
+      ))}
     </div>
   )
 }

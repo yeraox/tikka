@@ -1,6 +1,6 @@
 import type { Lang } from '../i18n/messages'
 
-const TIME_ZONE = 'Europe/Madrid'
+export const TIME_ZONE = 'Europe/Madrid'
 const LOCALE: Record<Lang, string> = { es: 'es-ES', en: 'en-GB' }
 
 /** A price in euros as each language writes it. Accepts the API's decimal strings. */

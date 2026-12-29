@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../api/client'
 
 export type QueryState<T> =
@@ -13,14 +13,24 @@ export type QueryState<T> =
 export function useQuery<T>(load: (signal: AbortSignal) => Promise<T>, key: readonly unknown[]) {
   const [state, setState] = useState<QueryState<T>>({ status: 'loading' })
   const [round, setRound] = useState(0)
+  const waiting = useRef(false)
+  const missed = useRef(false)
 
   useEffect(() => {
     const controller = new AbortController()
+    waiting.current = true
+    missed.current = false
     setState((s) => ({ status: 'loading', data: s.data }))
     load(controller.signal).then(
-      (data) => !controller.signal.aborted && setState({ status: 'success', data }),
+      (data) => {
+        if (controller.signal.aborted) return
+        waiting.current = false
+        setState({ status: 'success', data })
+        if (missed.current) setRound((r) => r + 1)
+      },
       (error: unknown) => {
         if (controller.signal.aborted) return
+        waiting.current = false
         setState((s) => ({ status: 'error', data: s.data, error: error instanceof ApiError ? error : new ApiError(0, 'GENERIC') }))
       },
     )
@@ -30,5 +40,10 @@ export function useQuery<T>(load: (signal: AbortSignal) => Promise<T>, key: read
 
   const reload = useCallback(() => setRound((r) => r + 1), [])
   const setData = useCallback((data: T) => setState({ status: 'success', data }), [])
-  return { ...state, reload, setData }
+  /** Changes what is loaded. If it is being asked for right now, that answer may be older: it is asked again. */
+  const change = useCallback((update: (data: T) => T) => {
+    if (waiting.current) missed.current = true
+    setState((s) => (s.data === undefined ? s : { ...s, data: update(s.data) } as QueryState<T>))
+  }, [])
+  return { ...state, reload, setData, change }
 }

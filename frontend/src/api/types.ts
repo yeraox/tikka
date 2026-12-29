@@ -88,6 +88,8 @@ export interface Seat {
   y: number
   accessible: boolean
   companionSeatId: number | null
+  /** Seats of a row with the same block have no aisle between them. */
+  block: number
   status: SeatStatus
 }
 
