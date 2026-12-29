@@ -18,8 +18,8 @@ Control general del proyecto. Lee la descripción de cada fase antes de empezarl
 - [x] [7. Tiempo real y recomendaciones](#7-tiempo-real-y-recomendaciones)
 - [x] [8. Organizador y administrador](#8-organizador-y-administrador)
 - [x] [9. Prueba de carga](#9-prueba-de-carga)
-- [ ] [10. Frontend](#10-frontend) · en revisión
-- [ ] [11. Revisión de la v1](#11-revisión-de-la-v1) · en revisión
+- [x] [10. Frontend](#10-frontend) · MVP de la interfaz
+- [ ] [11. Revisión y mejoras de la v1](#11-revisión-y-mejoras-de-la-v1) · falta la revisión del usuario
 - [ ] [12. Cierre de la v1](#12-cierre-de-la-v1)
 
 **Después de la v1**
@@ -168,11 +168,11 @@ Un proyecto vacío que ya compila, arranca y se prueba solo: backend, frontend, 
 
 **Terminada cuando** se puede comprar una entrada de principio a fin desde un móvil, y también solo con teclado.
 
-## 11. Revisión de la v1
+## 11. Revisión y mejoras de la v1
 
-**Qué es.** Repaso de todo lo visto en la app: fallos, permisos por rol, navegación y personalidad de las pantallas.
+**Qué es.** Repaso de todo lo visto en la app (fallos, permisos por rol, navegación y personalidad de las pantallas) y las mejoras que entran en la v1.
 
-**Resultado:** [fase-11.md](fase-11.md)
+**Resultado:** [fase-11.md](fase-11.md). **Lista de fallos y mejoras, hecha:** [fase-11-lista.md](fase-11-lista.md)
 
 ## 12. Cierre de la v1
 
@@ -205,3 +205,5 @@ Independientes entre sí, en el orden que apetezca:
 - Email verificado al registrarse.
 - Réplica de Redis, y prueba apagándolo en plena carga.
 - Comparar el rendimiento de reservar en Redis frente a solo PostgreSQL.
+- **Subir fotos propias de los eventos** (decidido el 29-12-2026: en la v1 solo hay galería de portadas). Incluye límite de tamaño, comprobar que es una imagen, dónde guardarlas sin coste y que el administrador las revise.
+- **Soporte:** consultas al administrador ligadas a un pedido o a un evento, con respuesta dentro de la app. No es un chat en directo.

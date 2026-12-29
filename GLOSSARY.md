@@ -38,8 +38,18 @@ _Evitar_: asiento de minusválidos
 Número máximo de **Entradas** que se pueden vender en una **Zona general** para un **Evento**.
 
 **Evento** (`Event`):
-Una función concreta en un **Recinto**, en una fecha, con sus precios.
+Lo que se vende en un **Recinto**, con sus precios, en una o varias **Funciones**.
 _Evitar_: concierto, espectáculo, partido
+
+**Función** (`Function`):
+Cada una de las fechas de un **Evento**. Todas comparten recinto, precios y venta, y cada una tiene sus plazas. En la base de datos, cada función es una fila de `event`, y `series_id` las une.
+_Evitar_: sesión (es la **Sesión de compra**), pase
+
+**Petición de cambios** (`ChangeRequest`):
+Lo que un **Organizador** pide cambiar de un **Evento** aprobado, con su motivo. Hasta que un **Administrador** la acepta, vale lo aprobado.
+
+**Cancelar** (`Cancel`):
+El **Organizador** anula un **Evento** aprobado. Sus **Pedidos** pagados se reembolsan y sus **Entradas** dejan de valer.
 
 **Apertura de venta** (`SaleOpening`):
 Momento a partir del cual se puede crear una **Reserva** para un **Evento**.

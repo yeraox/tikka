@@ -13,7 +13,8 @@ Presupuesto: 0 €.
 
 ## Qué hace
 
-- **Catálogo** público. Login obligatorio antes de entrar a comprar, con cuentas de demo.
+- **Inicio** del comprador: su próxima entrada, lo que está a la venta, lo que abre pronto y lo que le puede gustar.
+- **Catálogo** público, con filtros que se guardan en la dirección. Un evento con la venta cerrada va al final y sale del catálogo a las 24 horas. Login obligatorio antes de entrar a comprar, con cuentas de demo.
 - **Zonas** numeradas y generales en un mismo evento. Cada compra es de una sola zona.
 - **Preferencias** antes de entrar: presupuesto, cantidad y si se necesitan asientos accesibles, viendo los precios por zona.
 - **Asientos accesibles** para personas con movilidad reducida, marcados en el mapa y filtrables. Se puede añadir el asiento de acompañante contiguo, que es opcional y cuenta para el límite. El comprador lo declara al comprar y muestra la tarjeta o el certificado de discapacidad en la puerta. Tikka no guarda ese documento.
@@ -23,9 +24,11 @@ Presupuesto: 0 €.
 - **Venta por turnos** de 2 horas como máximo, que cierran al menos 1 hora antes del evento. Nunca hay dos ventas a la vez y pasan 30 minutos entre una y otra. Si quedan plazas, el organizador abre otro turno de la misma venta.
 - **Límite** por evento (4 por defecto), por cuenta y por tarjeta. **Una sola compra** por cuenta y evento, y una reserva activa por cuenta. Tope de peticiones.
 - **Pago** simulado con éxito, fallo y sin respuesta. El temporizador se congela mientras responde la pasarela (máximo 2 minutos). Si el cobro se rechaza, se vuelve a la reserva con el tiempo que quedaba (mínimo 2 minutos). Un único reintento por cuenta y evento: con dos rechazos se liberan las plazas. Se puede volver a reservar (desde la v1.1, pasando por el final de la cola).
-- **Mis entradas**, cada una con su código.
-- **Organizador:** crea y gestiona solo sus propios eventos sobre recintos predefinidos, con precios, aforo, límite y apertura de venta, y los envía a revisión. Con la venta abierta no se cambian precios ni zonas; con una entrada vendida no se cambia nada. No hay eventos gratis. Ve un resumen de sus ventas. Cada endpoint comprueba el propietario, con tests.
-- **Administrador:** aprueba o rechaza eventos y concede el rol de organizador. No se aprueba un evento cuya venta coincida con la de otro evento aprobado o quede a menos de 30 minutos de ella, o cuya apertura ya haya pasado.
+- **Varias funciones:** un evento puede tener hasta 10 fechas en el mismo recinto y al mismo precio, con una sola venta (2 horas más media por cada fecha extra, 4 como máximo) y **una compra por evento**. El comprador puede cambiar su compra a otra fecha: misma zona y cantidad, si hay plazas y faltan más de 48 horas para las dos.
+- **Mis entradas**, cada una con su código; las de una compra se ven juntas, con sus asientos en el plano, y se guardan en el calendario o se imprimen.
+- **Mi cuenta:** nombre visible y contraseña. El correo no se cambia.
+- **Organizador:** crea y gestiona solo sus propios eventos sobre recintos predefinidos, con precios, aforo, límite, duración, portada y apertura de venta, y los envía a revisión. Desde ese momento no se edita: puede retirarlo de la revisión y, una vez aprobado, pedir un cambio de nombre, fecha o precios explicando el porqué (antes de la primera apertura y a más de 48 horas del evento). También puede cancelarlo antes de que empiece: se devuelve todo, de forma simulada. No hay eventos gratis. Ve sus ventas en total y por zona, sobre el plano. Cada endpoint comprueba el propietario, con tests.
+- **Administrador:** aprueba o rechaza eventos y cambios, viendo su historial y la página como la verá el comprador; concede el rol de organizador y controla la venta y el estado del sistema. No se aprueba un evento cuya venta coincida con la de otro evento aprobado o quede a menos de 30 minutos de ella, o cuya apertura ya haya pasado. Un recinto queda ocupado desde 2 horas antes de cada evento hasta 2 horas después.
 - **Orden dentro de la v1:** organizador y administrador se hacen después de que la venta funcione. Hasta entonces, los eventos se cargan por script.
 - **Recintos** ficticios: teatro, pabellón, estadio pequeño, sala, festival y plaza circular.
 - **Idiomas:** interfaz en español e inglés. Móvil primero.
@@ -36,11 +39,11 @@ Presupuesto: 0 €.
 |---|---|
 | v1 | Venta robusta |
 | v1.1 | Cola (sala de espera) |
-| v1.x | Pago en modo de pruebas de una pasarela, email verificado, réplica de Redis y prueba apagándolo |
+| v1.x | Pago en modo de pruebas de una pasarela, email verificado, réplica de Redis y prueba apagándolo, fotos propias de los eventos y consultas de soporte |
 
 ## Fuera de alcance
 
-Editor de recintos, cancelar eventos, devoluciones a petición del comprador, reventa, envío de entradas por email y pago real.
+Editor de recintos, devoluciones a petición del comprador, reventa, envío de entradas por email y pago real.
 
 ## Criterios de éxito de la v1
 

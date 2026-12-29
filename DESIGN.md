@@ -112,6 +112,7 @@ Escena física: alguien en el móvil en una apertura de venta, a cualquier hora 
 Tres rasgos, siempre los mismos, y todo lo demás estándar y plano:
 
 1. **La butaca** de frente (respaldo, reposabrazos cortos, cojín) como átomo: asientos del mapa, selector de cantidad, estados vacíos.
+   En el mapa, la sección gira hacia el escenario según su sitio en el recinto; letras y números se leen siempre rectos, y un plano pequeño dice qué sección es.
 2. **La chapa de latón**: fila, asiento, sector, código de entrada y cifras de la cuenta atrás.
 3. **La forma de entrada**: muesca a cada lado y perforación discontinua en tarjetas de evento, reserva y entrada.
 
@@ -158,7 +159,7 @@ Paleta **Telón**, estrategia de color *contenida*: neutros con matiz burdeos y 
 
 Móvil primero (390 px); tableta 768 px y escritorio desde 1024 px son adaptaciones. Rejilla de 4/8 px (`spacing`). Contenido de lectura hasta ~65ch. En escritorio, el comprador usa columnas con un panel de resumen pegajoso; organizador y administrador, un rail de navegación lateral.
 
-En móvil (< 768 px) hay barra inferior con los destinos del rol (comprador: Eventos, Mis entradas; organizador: Mis eventos, Nuevo evento; administrador: Revisión, Organizadores; visitante: Eventos, Entrar). Se oculta durante la compra (preferencias, plano y reserva), que tiene su propia barra de acción. Toda pantalla que no es inicio lleva «Volver» arriba a la izquierda, como enlace a la pantalla anterior. Sin gestos obligatorios; cada pantalla tiene URL propia.
+En móvil (< 768 px) hay barra inferior con los destinos del rol (comprador: Inicio, Eventos, Mis entradas; organizador: Mis eventos, Nuevo evento; administrador: Revisión, Organizadores, Control; visitante: Inicio, Eventos, Entrar). Se oculta durante la compra (preferencias, plano y reserva), que tiene su propia barra de acción. Toda pantalla que no es inicio lleva «Volver» arriba a la izquierda, como enlace a la pantalla anterior. Sin gestos obligatorios; cada pantalla tiene URL propia.
 
 Plano del recinto: la zona se elige en un plano con la forma real del tipo de recinto (estadio con dos anillos y campo, vertical en móvil; pabellón en U con pista; teatro en abanico; sala con pista y balcón; festival con zonas de pie; plaza circular). Cada sección lleva escritas sus plazas libres y se rellena en proporción; su color es su precio (tres franjas). Agotada: gris, borde discontinuo y un 0. Las que el evento no vende se dibujan solo con un contorno tenue, sin poder tocarse. Siempre hay una vista de lista equivalente.
 

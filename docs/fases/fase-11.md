@@ -384,28 +384,69 @@ Quinta pasada: ninguno cambia lo que comprobaba. `AdminReviewTests` prueba adem�
 
 Al hacerlo apareció otro fallo: el diálogo de rechazar un evento se cancelaba con el botón «Mantener la reserva». Ahora dice «Cancelar».
 
+## Sexta pasada: lista de la v1 (29-12-2026)
+
+Fallos, mejoras, decisiones y casos (104 a 163): [fase-11-lista.md](fase-11-lista.md).
+
+### Qué hay de nuevo por dentro
+
+- **Migraciones:** `V13` (duración, funciones, una compra por evento aunque tenga varias fechas) y `V14` (cancelado, portada, petición de cambios, historial, nombre visible, último acceso). Solo añaden: los datos que ya tengas siguen.
+- **Funciones:** cada fecha es una fila de `event` y `series_id` las une. La restricción de «una venta a la vez» y la de «una compra por evento» van por serie.
+- **Cambio de fecha** (`FunctionChange`): aparta las plazas nuevas en Redis, cambia el pedido en PostgreSQL y devuelve las antiguas. Los códigos de las entradas son nuevos.
+- **Cancelar** (`EventRefunds`): los pedidos pagados se reembolsan una vez y sus entradas se anulan en la misma transacción. Un cobro que llega tarde también acaba devuelto.
+- **Recinto ocupado:** `SaleCalendar.requireVenueFree`, al enviar y al aprobar. Qué se puede hacer en cada recinto, en `VenueRules`.
+- **Control del sistema** (`SalesHealth`): las mismas comprobaciones que `check-invariants.sql`, en vivo.
+
+### Tests existentes que han cambiado en la sexta pasada
+
+Cambian porque ha cambiado la regla que comprobaban:
+
+- **Aprobado ya no se edita, y la hora se ocupa al enviar:** `OrganizerEditTests`, `LockedBySalesTests`, `EventCategoryTests`, `ReopenSaleTests`, `AdminReviewTests`, `ConcurrentApprovalTests`. En `ConcurrentSaleChangesTests` se borra `anEditWaitsForThePurchaseInCourseAndThenSeesIt`: esa edición ya no existe.
+- **La venta cerrada va al final y desaparece a las 24 horas:** `CatalogApiTests.eventsAreSortedByDateClosestFirst` y `CatalogListTests`.
+- **Las fechas de un evento comparten venta:** `DemoDataTests` compara ventas de eventos distintos.
+- **Solo la preparación:** `ManagementApiTest` y `TestFixtures`.
+- **Cerrar sesión con una petición a medias:** `InternalErrorTests`. Para cerrar las demás sesiones al cambiar la contraseña, Redis las guarda ahora por cuenta, y con ese modo la petición que ya estaba en curso se responde en vez de dar 401. El test comprueba lo importante: la sesión cerrada no revive.
+- **El catálogo está en `/eventos`:** `CatalogPage`, `CatalogFilters` (abre antes el panel), `FilterIsHelp`, `BreakingApp`, `LanguageAndTheme`, `SaleWindows`, `BackAndTimer`, `TicketsPages`. En `RoleHomes`, el comprador empieza en el inicio.
+- **Pantallas nuevas de gestión:** `Organizer` (el formulario envía además duración, fechas y portada), `SaleWindows`, `BreakingManage`, `Admin`.
+- **Un concierto en el estadio dibuja escenario:** `VenueShapes` usa ahora un partido.
+
+### Límites conocidos
+
+- Si el backend se cae justo entre cambiar la fecha en PostgreSQL y devolver las plazas en Redis, esas plazas antiguas salen como vendidas hasta que se reconstruya Redis. Nunca se vende de más.
+- Cambiar de fecha no permite cambiar de zona ni de cantidad.
+- En móvil, una sección en diagonal no cabe entera: hay que desplazar el mapa, que empieza centrado.
+- La devolución es simulada, como el pago.
+
+### Verificación (29-12-2026)
+
+- **Tests:** backend 1.320 (la batería completa y, repetidas después, las clases tocadas), web 308, en verde; tipos, lint y build limpios. En la batería completa se agotó la espera de Redis en dos tests (`SaleCloseTests` y `TwoCopiesTests`) por saturación de la máquina; repetidos solos, pasan.
+- **Cancelación:** sin el código que devuelve el dinero fallan 22 de sus 53 tests.
+- **k6** (`./run.sh full crowd`, 1.000 compradores, dos copias): 688 plazas pagadas, 2.876 conflictos resueltos, reserva p95 50 ms, zona general 200 de 200, **ninguna invariante violada**, ningún pedido pendiente. El p95 sube respecto a la pasada anterior (17 ms) con otros procesos en marcha en la máquina; el objetivo es 500.
+- **PIT:** cambio de fecha 45 de 52 (87 %) y devoluciones 5 de 7. Lo que sobrevive en las devoluciones es el aviso en directo al comprador. En el cambio de fecha destapó dos casos sin test, el aforo cuando Redis ha perdido los datos y el cambio a la vez que la cancelación: son los casos 162 y 163, que ya fallan si se quita cualquiera de las dos protecciones. De paso, el aforo lleno respondía con el código equivocado: ahora es `ZONE_FULL`. `OrderService` y `ReservationService` 105 de 134 (78 %; 87 % de lo que ejecuta el grupo de tests lanzado): casi todo lo que sobrevive son avisos en directo, límites de intentos, salidas de compra y pagos sin respuesta, que prueban clases no incluidas en ese grupo. Destapó un tercer caso sin test, la misma tarjeta pagando a la vez en dos fechas: caso 161 (con el candado roto a propósito lo detecta 2 de cada 40 veces, porque depende de que las peticiones coincidan; con el código real, 0 fallos en 90).
+- **Navegador** (320, 390 y 1.280 px, sin desbordes): compra, cambio de fecha, impresión, plano sin abrir, petición de cambios y su aceptación, cancelación con devolución y panel de control.
+
 ## Para retomar
 
 1. **Node 22.22 o superior** (Vitest no arranca con Node 20).
-2. `docker compose up -d`. Una base anterior a la cuarta pasada hay que recrearla con `docker compose down -v` (borra los datos locales); la de este equipo ya se recreó el 28-12-2026.
+2. `docker compose up -d`. Una base anterior a la cuarta pasada hay que recrearla con `docker compose down -v` (borra los datos locales); la de este equipo ya se recreó el 28-12-2026. Para ver el evento con varias fechas hace falta una base nueva: los datos de demo solo se crean en una vacía.
 3. `cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo` y `cd frontend && npm install && npm run dev`.
 4. Revisar con las tres cuentas (`buyer@`, `organizer@`, `admin@tikka.test`, contraseña `demo-password`).
 
 Queda por hacer antes de cerrar:
 
-- [ ] Revisión visual del usuario y ajustes que salgan.
+- [ ] Revisión visual del usuario de la sexta pasada.
 
 ## Git recomendado
 
-La cuarta y la quinta pasada van juntas, por capas: tocan los mismos ficheros y separarlas exigiría `git add -p`.
+La sexta pasada, por capas:
 
 ```bash
 git add backend load-test
-git commit -m "feat(sales): allow one purchase per event, one sale at a time and reject malformed input"
+git commit -m "feat: add event dates, change requests, cancellations, venue calendar and admin panel"
 
 git add frontend
-git commit -m "feat(frontend): drop My reservations and harden the app against odd flows"
+git commit -m "feat(frontend): add home, profile, date changes, turned seat maps and the admin and organizer pages"
 
 git add docs DESIGN.md GLOSSARY.md PRODUCT.md
-git commit -m "docs(phase-11): record the fourth and fifth review passes"
+git commit -m "docs(phase-11): record the v1 list of fixes and improvements"
 ```
